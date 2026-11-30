@@ -10,7 +10,7 @@ test.describe("lazy navigation overlays", () => {
     await expect(panel).toBeVisible();
     await panel.locator("#site-search").fill("经济");
     await expect(panel.getByRole("option").first()).toBeVisible();
-    await expect(panel.getByText("相关度", { exact: false })).toBeVisible();
+    await expect(panel.locator(".search-result-score").first()).toBeVisible();
     await expect(panel.getByRole("button", { name: /排序/ })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();

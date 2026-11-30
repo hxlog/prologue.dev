@@ -34,6 +34,7 @@ const siteMetadata = {
   testUrl: "https://test.example.com",
   // Empty disables browser search until the template owner creates an AI Search instance.
   searchEndpoint: "",
+  searchBackend: "",
   siteRepo: "my-blog",
   // Giscus comments. Create the repo's Discussions, install the Giscus app,
   // then copy both IDs from https://giscus.app. Leave them as-is to disable.

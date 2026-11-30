@@ -228,7 +228,9 @@ function compareRelevance(a, b) {
 }
 
 function compareDate(a, b) {
-  return b.dateValue - a.dateValue || b.score - a.score || a.href.localeCompare(b.href);
+  const aFresh = a.updatedValue || a.dateValue;
+  const bFresh = b.updatedValue || b.dateValue;
+  return bFresh - aFresh || b.score - a.score || a.href.localeCompare(b.href);
 }
 
 export function sortResults(results, mode) {

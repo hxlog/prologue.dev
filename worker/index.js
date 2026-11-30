@@ -27,13 +27,14 @@ const MARKDOWN_PREFIX = "/__markdown";
 
 // Cloudflare AI Search public endpoint (search-only). The Worker proxy keeps
 // /search same-origin and lets the site enforce its allowed browser hosts
-// without exposing AI Search CORS configuration to the client.
-const AI_SEARCH_SEARCH_URL =
-  "https://e40fe21c-40ae-4653-b86d-18d223f2d2c8.search.ai.cloudflare.com/search";
+// without exposing AI Search CORS configuration to the client. The endpoint is
+// site metadata, not a template constant: template clones leave it empty.
+const AI_SEARCH_SEARCH_URL = String(siteMetadata.searchBackend || "").trim();
 const SEARCH_ORIGINS = new Set([
   "https://prologue.dev",
   "https://www.prologue.dev",
   "https://test.prologue.dev",
+  "https://demo.prologue.dev",
   "http://localhost:3000",
   "http://localhost:3108",
 ]);
@@ -186,6 +187,12 @@ async function searchProxy(request) {
     });
   }
 
+  if (!AI_SEARCH_SEARCH_URL) {
+    return new Response(JSON.stringify({ success: false, errors: [{ message: "AI Search is not configured" }] }), {
+      status: 503,
+      headers: { "content-type": "application/json; charset=utf-8" },
+    });
+  }
   const response = await fetch(AI_SEARCH_SEARCH_URL, {
     method: "POST",
     headers: { "content-type": "application/json" },

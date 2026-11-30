@@ -22,8 +22,8 @@ const Panel = dynamic(loadPanel, { ssr: false });
  * The dialog and its Headless UI dependency are loaded only when the reader
  * asks for search; the keyboard shortcuts and the trigger button stay in this
  * light shell so the initial chunk on every route stays small. The panel is
- * preloaded on pointer/focus intent, not on page load. The build-time search
- * corpus is fetched on the same intent (hover/focus/open) and never at idle.
+ * preloaded on pointer/focus intent, not on page load. Search runs through the
+ * same-origin AI Search proxy only after the reader types.
  */
 export default function SearchDialog() {
   const [open, setOpen] = useState(false);

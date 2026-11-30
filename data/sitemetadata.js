@@ -35,8 +35,10 @@ const siteMetadata = {
   keywords: ["prologue", "序章", "槐序", "槐序的序章"],
   siteUrl,
   testUrl: "https://test.prologue.dev",
-  // Public AI Search endpoint (custom domain -> search.prologue.dev/search).
+  // Search UI talks to the same-origin Worker proxy.
   searchEndpoint: "/search",
+  // AI Search public endpoint consumed only by the Worker; never sent to the browser.
+  searchBackend: "https://e40fe21c-40ae-4653-b86d-18d223f2d2c8.search.ai.cloudflare.com/search",
   siteRepo: "prologue.dev",
   repoid: "R_kgDOHl4HGg",
   categoryid: "DIC_kwDOHl4HGs4CP_Jc",

@@ -25,13 +25,11 @@ import {
  * Interaction: ⌘K / Ctrl+K toggles it, "/" opens it when the reader is not in a
  * field, Esc / a click outside closes it (Headless UI Dialog owns focus trap,
  * scroll lock, inert background and outside-click). Results come from the
- * build-time corpus fetched once as /search-index.json and queried locally with
- * Fuse (src/lib/search-client.js) — there is no server endpoint after the
- * Cloudflare static migration.
+ * same-origin Cloudflare AI Search proxy at /search (worker/index.js) through
+ * src/lib/search-client.js; there is no browser-side corpus.
  *
- * The panel module is loaded only when the trigger opens, and the index fetch
- * starts on trigger hover/focus (see search-dialog.js) so the first keystroke
- * usually finds the searcher ready.
+ * The panel module is loaded only when the trigger opens; the network query
+ * starts after the 250 ms debounce.
  */
 
 export default function SearchDialogPanel({ open, onClose }) {
@@ -237,7 +235,7 @@ export default function SearchDialogPanel({ open, onClose }) {
                       setActive(0);
                     }}
                     onKeyDown={onInputKeyDown}
-                    placeholder="搜索文章与页面…"
+                    placeholder="搜索文章、页面与标签…"
                   />
                   <span className="hidden sm:inline-flex">
                     <kbd>esc</kbd>
@@ -330,7 +328,7 @@ export default function SearchDialogPanel({ open, onClose }) {
                   {status === "ready" && results.length === 0 ? (
                     <div className="search-dialog-empty">
                       <b>没有找到「{query.trim()}」</b>
-                      试试更短的关键词，或只搜文章标题里的词。
+                      试试更短的关键词，或换一种说法。
                     </div>
                   ) : null}
 

@@ -496,12 +496,15 @@ export default function UiStandardPage() {
                   <span className="search-dialog-key">
                     <kbd>↵</kbd> 打开
                   </span>
+                  <button type="button" className="search-dialog-sort">
+                    相关度 <span aria-hidden="true">↓</span>
+                  </button>
                   <span className="search-dialog-count">共 3 条结果 · 2ms</span>
                 </div>
               </div>
               <p className="mt-3 text-xs leading-5 text-faint">
-                结果来自构建期生成的搜索索引（浏览器内 Fuse，首次打开搜索时按需加载）；高亮用
-                <span className="font-mono"> mark </span>承载 accent 淡底，正文仍是 --muted。
+                结果来自 Cloudflare AI Search：Worker 同源代理 <span className="font-mono">/search</span>，
+                按页面去重后分组；相关度与日期都可以降序排序。旧 Fuse 客户端索引已移除。
               </p>
             </Specimen>
 

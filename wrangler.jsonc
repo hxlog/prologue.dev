@@ -16,7 +16,8 @@
   "preview_urls": false,
   "routes": [
     { "pattern": "prologue.dev", "custom_domain": true, "previews_enabled": true },
-    { "pattern": "www.prologue.dev", "custom_domain": true }
+    { "pattern": "www.prologue.dev", "custom_domain": true },
+    { "pattern": "demo.prologue.dev", "custom_domain": true }
   ],
   "assets": {
     "directory": "./out",

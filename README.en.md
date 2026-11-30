@@ -4,7 +4,7 @@
 
 # Prologue Blog
 
-**A content-first, fully static blog built with Next.js 16 · Markdown · AVIF/WebP images · full-text search · one-click deploy to Cloudflare or Vercel**
+**A content-first Next.js 16 static blog · Markdown · AVIF/WebP images · Cloudflare AI Search · deployed on Cloudflare Workers**
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
@@ -17,7 +17,7 @@
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![PRs](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#)
 
-[**Live demo**](https://prologue.dev) · [**Use this template**](https://github.com/hxlog/prologue-blog-template/generate) · [中文](./README.md)
+[**Production**](https://prologue.dev) · [**Demo**](https://demo.prologue.dev) · [**Test**](https://test.prologue.dev) · [**Use this template**](https://github.com/hxlog/prologue-blog-template/generate) · [中文](./README.md)
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fhxlog%2Fprologue-blog-template)
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/hxlog/prologue-blog-template)
@@ -32,12 +32,12 @@
 |---|---|
 | ✍️ **Content-first** | In-repo Markdown/MDX layer, no CMS; loud frontmatter validation |
 | 🖼 **Image best practices** | Build-time **AVIF first + WebP fallback** variants; lightbox with original download |
-| 🔎 **Site search** | Build-time index + client-side Fuse.js; instant lite results, full index upgrades in background |
+| 🔎 **Site search** | Cloudflare AI Search (hybrid + rerank + query rewrite), same-origin `/search` Worker proxy, grouped results with relevance and date sorting; no client corpus |
 | 🌗 **Dual themes** | Semantic design tokens, system dark mode, animated View Transition theme switch |
 | 🧭 **SEO / GEO** | Static OG cards, sitemap, robots, RSS/Atom/JSON feeds, llms.txt, JSON-LD |
 | 📝 **Rich content** | GFM, math, Mermaid, syntax highlighting, captions, lightbox, TOC |
-| ⚡ **All static** | `output: "export"` + Cloudflare Workers Static Assets (assets-only, $0) |
-| 🚀 **Two platforms** | One-click deploy on Cloudflare (production) or Vercel |
+| ⚡ **All static** | `output: "export"` + Cloudflare Workers Static Assets; the Worker only runs `/search`, Markdown negotiation and agent endpoints |
+| 🚀 **Cloudflare deploy** | Workers Builds: `master` production, `test` Preview, `demo` public demo; GitHub Actions runs CI only |
 
 <table>
   <tr>
@@ -61,9 +61,10 @@
 | Framework | Next.js 16 App Router · React 19 · Turbopack |
 | Styling | Tailwind CSS v4 · CSS design variables (`/ui` is the living spec) |
 | Content | Filesystem Markdown/MDX · unified/remark/rehype · Shiki · MathML · Mermaid |
-| Search | Build-time index + Fuse.js (client only, no search API) |
-| Delivery | Static export → Cloudflare Workers Static Assets / Vercel |
-| Quality | Playwright E2E + Lighthouse + W3C Feed Validator |
+| Search | Cloudflare AI Search (hybrid / reranker / query rewrite) + Worker `/search` proxy |
+| Delivery | Static export → Cloudflare Workers Static Assets; Workers Builds deploy |
+| Quality | Playwright E2E (search mocked) + Lighthouse + W3C Feed Validator |
+| CI/CD | GitHub Actions (lint/build/e2e/publish) + Cloudflare Workers Builds (deploy) |
 
 ## 🚀 Getting Started
 
@@ -77,20 +78,35 @@ Edit content in `data/content/**`; site identity in `data/sitemetadata.js`. Full
 
 ## ☁️ Deployment
 
-| Cloudflare (production, recommended) | Vercel (equivalent) |
-|---|---|
-| Static export + assets-only Worker; free static requests, no server runtime | Native Next.js build with global CDN; great for previews and template users |
-| [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/hxlog/prologue-blog-template) | [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fhxlog%2Fprologue-blog-template) |
-| `yarn export` → `yarn deploy:cf` | `yarn build` (run automatically by Vercel) |
-| [Cloudflare guide](./docs/DEPLOY-CLOUDFLARE.md) | [Vercel guide](./docs/DEPLOY-VERCEL.md) |
+Production, test and demo all run on Cloudflare; GitHub Actions only runs CI and starter-template publishing.
+
+| Environment | Host | Trigger | Notes |
+|---|---|---|---|
+| Production | `prologue.dev` / `www.prologue.dev` | `master` → Cloudflare Workers Builds | `yarn export` → `wrangler deploy` |
+| Test | `test.prologue.dev` | `test` push → Cloudflare Worker Preview | Cloudflare Access + noindex/no-store |
+| Demo | `demo.prologue.dev` | `master` → same Worker custom domain | Public demo, no separate build |
+| CI | GitHub Actions | `master` / `test` | lint / build / export / e2e / template publish |
 
 ```mermaid
 flowchart LR
   md[Markdown / MDX] --> build[Next.js 16]
   build --> static[out/ · HTML + RSC + assets]
-  static --> cf[Cloudflare Workers Static Assets]
-  build -. yarn build .-> vercel[Vercel]
+  static --> worker[Cloudflare Worker<br/>ASSETS + /search + MCP/A2A]
+  worker --> site[prologue.dev / test / demo]
+  worker --> ai[Cloudflare AI Search]
 ```
+
+Local:
+
+```bash
+corepack enable
+yarn install
+yarn dev        # http://localhost:3000
+```
+
+Cloudflare Workers Builds deploys this repository; there is no GitHub Actions Cloudflare deploy/purge token. Vercel remains an optional target for the starter template, but this repository's production and demo live on Cloudflare.
+
+Full runbook: [Cloudflare deployment](./docs/DEPLOY-CLOUDFLARE.md).
 
 ## ✍️ How to Use
 
@@ -109,14 +125,16 @@ data/content/      # posts and pages (Markdown)
 data/*.yaml|js     # navigation, links, microblog, site metadata
 src/app/           # App Router routes (pages/feed/sitemap/robots/llms)
 src/components/    # UI and interactions
-scripts/           # build pipeline: search index, image variants, OG, static export
+scripts/           # build pipeline: image variants, OG, static export, discovery files
+worker/            # Cloudflare Worker: /search proxy, Markdown negotiation, MCP/A2A
 docs/              # deep-dive docs (content/deployment/audits)
 ```
 
 ## 📚 Docs & FAQ
 
-- [Content authoring](./docs/CONTENT.md) · [Cloudflare deploy](./docs/DEPLOY-CLOUDFLARE.md) · [Vercel deploy](./docs/DEPLOY-VERCEL.md)
-- Starter template: [hxlog/prologue-blog-template](https://github.com/hxlog/prologue-blog-template) (both one-click buttons point here)
+- [Content authoring](./docs/CONTENT.md) · [Cloudflare deploy](./docs/DEPLOY-CLOUDFLARE.md) · [Vercel optional target](./docs/DEPLOY-VERCEL.md)
+- Starter template: [hxlog/prologue-blog-template](https://github.com/hxlog/prologue-blog-template) (Cloudflare deploy button)
+- AI Search: configure `searchEndpoint` in `data/sitemetadata.js`; this site uses same-origin `/search`; the template leaves it empty until an AI Search instance is attached.
 
 <details>
 <summary><b>Why generate AVIF/WebP at build time?</b></summary>
@@ -125,9 +143,15 @@ On-demand conversion burns serverless/edge CPU. Build-time variants make the sit
 </details>
 
 <details>
+<summary><b>Why did search move from Fuse.js to Cloudflare AI Search?</b></summary>
+
+Fuse downloaded a 734 KB corpus and only matched literal text. AI Search provides hybrid vector + keyword retrieval, reranking and query rewrite; the Worker proxies same-origin `/search` and folds chunks into page-level results. The Fuse dependency, corpus build and browser index download are gone.
+</details>
+
+<details>
 <summary><b>Vercel vs Cloudflare?</b></summary>
 
-Same codebase. Cloudflare uses `output: "export"` with an assets-only Worker (no server code); Vercel uses the native Next.js build. Features, SEO and OG are identical.
+Same codebase. Cloudflare uses `output: "export"` with a Worker that also serves `/search`, Markdown negotiation and agent endpoints; Vercel uses the native Next.js build. Production and demo now live on Cloudflare; Vercel remains an optional template target and has no `/search` Worker endpoint.
 </details>
 
 ## License

@@ -38,7 +38,7 @@ Worker. The template ships its own `wrangler.jsonc` + `yarn export` /
 corepack enable
 yarn install --immutable
 
-yarn export        # build-search-index + image variants + OG cards + next build (export) + host files
+yarn export        # image sizes/route manifest + image variants + OG cards + next build (export) + host files
 node scripts/verify-export.mjs   # structural assertions on out/
 
 npx wrangler deploy --config wrangler.jsonc   # assets-only Worker
@@ -68,7 +68,7 @@ Zone-level settings that matter:
   decommissioned.
 - **Rocket Loader: off** (it breaks Next hydration).
 - **Speed Brain / Speculation Rules: off.** They duplicate Next's own prefetch and, on a Worker custom domain, made `/cdn-cgi/speculation` return the SPA's HTML instead of the rules JSON.
-- **Cloudflare Workers Builds is the single deploy path.** The GitHub repo is connected to Worker `prologue-blog`; `master` builds with `yarn run export` and deploys with `npx wrangler deploy`. GitHub Actions only runs CI (`lint`, `build`, `export`, e2e) and template publishing. The old `deploy-cloudflare.yml` workflow, its Cloudflare deploy/purge secrets and the `DEPLOY_CLOUDFLARE` variable are removed.
+- **Cloudflare Workers Builds is the single deploy path.** The GitHub repo is connected to Worker `prologue-blog`; `master` builds with `yarn run export` and deploys with `npx wrangler deploy`. GitHub Actions only runs CI (`lint`, `build`, `export`, e2e) and template publishing. The old `deploy-cloudflare.yml` workflow, its Cloudflare deploy/purge secrets and the `DEPLOY_CLOUDFLARE` variable are removed. `demo.prologue.dev` is a public custom domain on the same Worker and deploys with production; it is the replacement for the removed Vercel demo.
 - **Test branch is a Worker Preview.** Branch `test` builds through the same Git integration with the Preview command `npx wrangler preview`; its custom-domain Preview URL is `https://test.prologue.dev`. The `test.prologue.dev` Preview is protected by Cloudflare Access (one-time PIN, owner email allowlist) and returns `X-Robots-Tag: noindex, nofollow` plus `Cache-Control: no-store` from the Worker, so it never competes with production SEO.
 - **There is no post-deploy cache purge.** HTML and RSC use `max-age=0, must-revalidate` (RSC browser TTL 60 s, `s-maxage=0`); feeds/SEO surfaces revalidate; hashed `/_next/static`, image variants and `/og/*` stay immutable. Cloudflare Workers Assets serves the versioned export; no zone purge step or purge token exists.
 - **Security headers** are generated into `out/_headers`: nosniff, Referrer-Policy, Permissions-Policy, X-Frame-Options and a `frame-ancestors 'self'` CSP, inherited by every asset.
@@ -118,7 +118,7 @@ minutes-scale revert.
 
 - **Feeds**: W3C Feed Validation Service reports `https://prologue.dev/rss`, `/atomfeed` and `/microblog/rss` as **valid** (the Atom feed's only notes are recommendations: the intentional Folo namespace and two posts sharing a publish date).
 - **Lighthouse** (same static build served by the Workers runtime; production measurement from an automated client is polluted by Cloudflare's bot-challenge injection for that client): desktop profile run **100 / 100 / 100 / 100** (performance / accessibility / best-practices / SEO); repeated runs vary 93-100 performance because hydration TBT fluctuates, while accessibility, best-practices and SEO stay at 100. Mobile performance remains below 100 (Next hydration + 4x CPU throttling), tracked as a bundle/hydration follow-up.
-- **CI**: GitHub Actions runs `lint`, `build`, `export` + verify, and e2e on `master` and `test`; it does not deploy. Cloudflare Workers Builds deploys `master` to production and builds the `test` branch as a protected Preview at `test.prologue.dev`. The e2e job prebuilds on a cold runner and needs the longer Playwright webServer timeout.
+- **CI**: GitHub Actions runs `lint`, `build`, `export` + verify, and e2e on `master` and `test`; it does not deploy. Cloudflare Workers Builds deploys `master` to production plus the public `demo.prologue.dev` alias, and builds the `test` branch as a protected Preview at `test.prologue.dev`. The e2e job prebuilds on a cold runner and needs the longer Playwright webServer timeout.
 
 ## Maintenance
 
@@ -140,7 +140,7 @@ This section supersedes older details above where they conflict.
 - **Article priority**: the cover image is loading=eager + fetchpriority=high and has an explicit preload link with href/imageSrcSet/imageSizes. The first body image is eager; later images remain lazy. Markdown tables are wrapped in .table-scroll at build time; wide inline MathML scrolls inside its own box. At 320/375/390 px the document scrollWidth equals the viewport on the table-heavy test post.
 - **Progressive work**: mermaid is imported and rendered only when a diagram is within 400 px of the viewport; comments already use an IntersectionObserver; search/modals/lightbox panels remain intent-lazy.
 - **Service worker**: node scripts/build-service-worker.mjs runs after the export and writes out/sw.js + out/sw-manifest.json. It precaches the CSS/JS shared by every page, runtime-caches navigations/RSC/static assets, is versioned by version.json, and is registered only in production outside WebDriver. NEXT_PUBLIC_DISABLE_SW=1 disables registration. _headers gives /sw.js and /sw-manifest.json max-age=0, must-revalidate.
-- **Headers/cache**: out/_headers has 33 rules. HTML: browser and edge revalidate (`max-age=0, must-revalidate`); RSC `*.txt`: browser 60 s, `s-maxage=0, must-revalidate`; feeds/sitemap/robots/search-index/version/SW: revalidate; `/_next/static`, content-hashed image variants and `/og/*`: immutable. There is no post-deploy purge; Workers Builds deploys a new asset version and the revalidation policy makes it visible.
+- **Headers/cache**: out/_headers has 33 rules. HTML: browser and edge revalidate (`max-age=0, must-revalidate`); RSC `*.txt`: browser 60 s, `s-maxage=0, must-revalidate`; feeds/sitemap/robots/version/SW: revalidate; `/_next/static`, content-hashed image variants and `/og/*`: immutable. There is no post-deploy purge; Workers Builds deploys a new asset version and the revalidation policy makes it visible.
 - **Early Hints**: the /* _headers rule adds Link: </_next/static/chunks/<shared>.css>; rel=preload; as=style. The zone Early Hints setting must stay ON (currently ON) to emit 103 responses. Verify with curl --http2 -v https://prologue.dev/.
 - **Cloudflare-injected scripts**: production HTML currently includes /.webmcp/bridge.js (~75,756 bytes) and Precursor challenge scripts. These are Cloudflare-side features (WebMCP/Challenges), not site code. They remain enabled for now; disable them in the Cloudflare dashboard if AI-agent tooling/continuous bot verification is not required, then re-check the HTML for both strings.
 - **Verification**: yarn lint; yarn export; node scripts/verify-export.mjs; yarn budget:export; yarn test:e2e (50 tests); production browser checks for 0 document navigations after a link click, 320/375/390 table layout, hero eager/preload, mermaid lazy, service-worker registration and offline fallback.
@@ -202,7 +202,7 @@ This section supersedes older details above where they conflict.
 
 - `scripts/build-api-catalog.mjs` generates `/.well-known/agent-skills/index.json` (Agent Skills Discovery RFC v0.2.0, `$schema` fixed) and two `skill-md` artifacts: `content-discovery` and `markdown-retrieval`. Each index entry has name/type/description/absolute url and a `sha256:<hex>` digest computed over the exact artifact bytes.
 - Cloudflare `_headers`/`vercel.json` serve the index as JSON and each SKILL.md as `text/markdown` with CORS/revalidation; `verify-export.mjs` asserts the schema, name pattern, type, digest format and recomputes every artifact hash.
-- The index links the API catalog/OpenAPI/A2A/MCP/auth discovery documents and the feeds/search corpus; no auth is required.
+- The index links the API catalog/OpenAPI/A2A/MCP/auth discovery documents and the feeds; no auth is required.
 
 ## 2026-11-26 Web Bot Auth
 
@@ -222,8 +222,17 @@ This section supersedes older details above where they conflict.
 ## 2026-11-30 Workers Builds deployment, test Preview, observability
 
 - **Production deploy**: Cloudflare Workers Builds (GitHub integration) on `master`: build `yarn run export`, deploy `npx wrangler deploy`. This replaces the old GitHub Actions deploy workflow, deploy API token, purge token and `DEPLOY_CLOUDFLARE` variable.
+- **Demo**: `demo.prologue.dev` is a public Custom Domain on the same `prologue-blog` Worker; it is deployed from `master` with production, replacing the old Vercel demo hostname. It has no separate build. Its `/search` proxy allows the demo origin in the Worker allow-list; AI Search authorized_hosts itself remains limited to production/test/localhost for direct public-endpoint CORS.
 - **Test deploy**: branch `test` builds as a Worker Preview at `https://test.prologue.dev`. Preview build command `yarn run export`, Preview command `npx wrangler preview`. The Preview is a Cloudflare Access self-hosted app (one-time PIN, owner email allowlisted) and the Worker adds `X-Robots-Tag: noindex, nofollow` and `Cache-Control: no-store` for that host.
 - **Caching**: no post-deploy purge. HTML and RSC revalidate; Workers Assets switches the asset version on deploy; hashed assets stay immutable. This is the deliberate Q2/B choice: rely on cache expiry and Cloudflare's asset/edge layer rather than an API purge token.
 - **Observability**: `wrangler.jsonc` enables full observability for production and previews (head sampling 1, invocation logs, persisted logs/traces, issue detection). Issue Detection is enabled through the supported `observability.issues.enabled` field, not a non-schema `issue_detection` key.
 - **GitHub secrets**: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_PURGE_TOKEN` and variable `DEPLOY_CLOUDFLARE` are removed. `TEMPLATE_REPO_TOKEN` remains because it publishes the starter template, not because it deploys the site. The account-level global API token used for local Cloudflare administration is not stored in the repo.
 - **Test branch workflow**: push to `test` for a full production build in a protected Preview; merge/cherry-pick to `master` only after acceptance. No test content should be merged to master merely to deploy it.
+
+### AI Search search endpoint
+
+- Search UI → same-origin `POST /search` → `worker/index.js` → AI Search public endpoint default host. The Worker allow-list is `prologue.dev`, `www.prologue.dev`, `test.prologue.dev`, `demo.prologue.dev`, `http://localhost:3000`, `http://localhost:3108`; responses are `no-store`.
+- The AI Search instance (`search-for-agents-0bf0102de76cab34ef6089be6d6dc95a`) is configured outside the repo: sitemap parser, `/blog` and `/ui` excluded, tags kept, content selectors `article.prose` for posts/about and `main` fallback, custom metadata `type/published/updated/tags/frontmatter`, trigram keyword tokenizer, reranker, 50 results, 6-hour sync, images/OCR disabled.
+- Search pages expose `<meta name="type|published|updated|tags|frontmatter">`; `frontmatter` is a JSON string and is the only path for arbitrary frontmatter fields because Cloudflare AI Search allows at most five custom metadata fields. Title/description/image are extracted by AI Search from the regular Open Graph/meta tags.
+- The dialog folds chunk hits by `item.key`, groups 文章/页面/标签, and sorts by relevance or modified date. Relevance is `chunks[].score` (reranking score when enabled).
+- Search is public; direct AI Search endpoint CORS is restricted to the origins above, while the Worker additionally refuses unknown `Origin` headers. There is no AI Search API token in the browser or repository; only the Cloudflare dashboard/API configuration uses the global token.

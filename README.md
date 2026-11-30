@@ -4,7 +4,7 @@
 
 # Prologue Blog
 
-**内容优先的 Next.js 16 全静态博客 · Markdown 写作 · AVIF/WebP 图片 · 全文搜索 · 一键部署到 Cloudflare 或 Vercel**
+**内容优先的 Next.js 16 全静态博客 · Markdown 写作 · AVIF/WebP 图片 · Cloudflare AI Search 全站搜索 · Cloudflare Workers 部署**
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
@@ -17,7 +17,7 @@
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![PRs](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#)
 
-[**在线体验**](https://prologue.dev) · [**使用模板**](https://github.com/hxlog/prologue-blog-template/generate) · [English](./README.en.md)
+[**生产**](https://prologue.dev) · [**Demo**](https://demo.prologue.dev) · [**Test**](https://test.prologue.dev) · [**使用模板**](https://github.com/hxlog/prologue-blog-template/generate) · [English](./README.en.md)
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fhxlog%2Fprologue-blog-template)
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/hxlog/prologue-blog-template)
@@ -32,12 +32,12 @@
 |---|---|
 | ✍️ **内容优先** | 仓库内 Markdown/MDX 内容层，无 CMS；frontmatter 校验失败会直接报错 |
 | 🖼 **图片最佳实践** | 构建期生成 **AVIF 优先 + WebP 回退** 多尺寸变体；灯箱支持下载当前图/原图 |
-| 🔎 **全站搜索** | 构建期索引 + 客户端 Fuse.js；lite 索引先出结果，全量后台补齐 |
+| 🔎 **全站搜索** | Cloudflare AI Search（hybrid + rerank + query rewrite）；Worker `/search` 同源代理；按文章/页面/标签分组，相关度与日期双排序，无客户端索引下载 |
 | 🌗 **双主题** | 语义化设计变量，自适应暗黑模式 + View Transition 主题切换动画 |
 | 🧭 **现代 SEO/GEO** | 静态 OG 卡片、sitemap、robots、RSS/Atom/JSON Feed、llms.txt、JSON-LD |
 | 📝 **富内容** | GFM、数学公式、Mermaid、代码高亮、图注、灯箱、目录 |
-| ⚡ **全静态交付** | `output: "export"` + Cloudflare Workers Static Assets（assets-only、$0） |
-| 🚀 **双平台部署** | Cloudflare（生产）与 Vercel（等价可选）均可一键部署 |
+| ⚡ **全静态交付** | `output: "export"` + Cloudflare Workers Static Assets；Worker 只做 `/search` 代理、Markdown 协商与 Agent 端点，静态请求免费 |
+| 🚀 **Cloudflare 部署** | Workers Builds Git 集成：`master` 生产、`test` Preview、`demo` 公网 Demo；GitHub Actions 只跑 CI |
 
 <table>
   <tr>
@@ -61,9 +61,10 @@
 | 框架 | Next.js 16 App Router · React 19 · Turbopack |
 | 样式 | Tailwind CSS v4 · CSS 设计变量（`/ui` 即规范页） |
 | 内容 | 文件系统 Markdown/MDX · unified/remark/rehype · Shiki · MathML · Mermaid |
-| 搜索 | 构建期索引 + Fuse.js（客户端，无搜索 API） |
-| 交付 | 全静态导出 → Cloudflare Workers Static Assets / Vercel |
-| 测试 | Playwright E2E + Lighthouse + W3C Feed Validator |
+| 搜索 | Cloudflare AI Search（hybrid / reranker / query rewrite）+ Worker `/search` 代理 |
+| 交付 | 全静态导出 → Cloudflare Workers Static Assets；Workers Builds 部署 |
+| 测试 | Playwright E2E（搜索请求 mock）+ Lighthouse + W3C Feed Validator |
+| CI/CD | GitHub Actions（lint/build/e2e/publish）+ Cloudflare Workers Builds（deploy） |
 
 ## 🚀 Getting Started
 
@@ -77,20 +78,35 @@ yarn dev        # http://localhost:3000
 
 ## ☁️ 部署
 
-| Cloudflare（生产，推荐） | Vercel（等价可选） |
-|---|---|
-| 全静态导出 + assets-only Worker，静态请求免费、无服务端运行时代码 | 原生 Next.js 构建，自动 CDN；适合快速预览与模板用户 |
-| [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/hxlog/prologue-blog-template) | [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fhxlog%2Fprologue-blog-template) |
-| `yarn export` → `yarn deploy:cf` | `yarn build`（Vercel 自动执行） |
-| 详见 [部署文档](./docs/DEPLOY-CLOUDFLARE.md) | 详见 [Vercel 文档](./docs/DEPLOY-VERCEL.md) |
+生产、测试与 Demo 全部在 Cloudflare；GitHub Actions 只负责 CI 与模板发布。
+
+| 环境 | 域 | 触发 | 说明 |
+|---|---|---|---|
+| 生产 | `prologue.dev` / `www.prologue.dev` | `master` → Cloudflare Workers Builds | `yarn export` → `wrangler deploy` |
+| 测试 | `test.prologue.dev` | 推送 `test` → Cloudflare Worker Preview | Cloudflare Access + noindex/no-store |
+| Demo | `demo.prologue.dev` | `master` → 同一 Worker 的 Demo Custom Domain | 公网演示，无独立构建 |
+| CI | GitHub Actions | `master` / `test` | lint / build / export / e2e / 模板发布 |
 
 ```mermaid
 flowchart LR
   md[Markdown / MDX] --> build[Next.js 16]
   build --> static[out/ · HTML + RSC + assets]
-  static --> cf[Cloudflare Workers Static Assets]
-  build -. yarn build .-> vercel[Vercel]
+  static --> worker[Cloudflare Worker<br/>ASSETS + /search + MCP/A2A]
+  worker --> site[prologue.dev / test / demo]
+  worker --> ai[Cloudflare AI Search]
 ```
+
+本地：
+
+```bash
+corepack enable
+yarn install
+yarn dev        # http://localhost:3000
+```
+
+部署到 Cloudflare 由 Workers Builds 自动完成，不再需要 GitHub Actions 的 Cloudflare deploy/purge token。Vercel 仍可作为模板的可选构建目标，但本仓库的 Demo 与生产均在 Cloudflare。
+
+完整部署步骤：[Cloudflare](./docs/DEPLOY-CLOUDFLARE.md)。
 
 ## ✍️ 如何使用
 
@@ -109,14 +125,16 @@ data/content/      # 文章与页面（Markdown）
 data/*.yaml|js     # 导航、友链、微博、站点元信息
 src/app/           # App Router 路由（页面/feed/sitemap/robots/llms）
 src/components/    # UI 组件与交互
-scripts/           # 构建流水线：搜索索引、图片变体、OG、静态导出
+scripts/           # 构建流水线：图片变体、OG、静态导出、SEO/API 目录
+worker/            # Cloudflare Worker：/search 代理、Markdown 协商、MCP/A2A
 docs/              # 深度文档（内容/部署/审计）
 ```
 
 ## 📚 文档与 FAQ
 
-- [内容写作](./docs/CONTENT.md) · [Cloudflare 部署](./docs/DEPLOY-CLOUDFLARE.md) · [Vercel 部署](./docs/DEPLOY-VERCEL.md)
-- 模板仓库：[hxlog/prologue-blog-template](https://github.com/hxlog/prologue-blog-template)（Vercel / Cloudflare 一键部署按钮均指向模板）
+- [内容写作](./docs/CONTENT.md) · [Cloudflare 部署](./docs/DEPLOY-CLOUDFLARE.md) · [Vercel 可选目标](./docs/DEPLOY-VERCEL.md)
+- 模板仓库：[hxlog/prologue-blog-template](https://github.com/hxlog/prologue-blog-template)（Cloudflare 一键部署按钮指向模板）
+- AI Search：`data/sitemetadata.js` 的 `searchEndpoint`（本仓库为同源 `/search`）；模板默认留空，搜索 UI 会显示未配置错误，部署后按需接入自己的 AI Search 实例。
 
 <details>
 <summary><b>为什么图片要在构建期生成 AVIF/WebP？</b></summary>
@@ -125,9 +143,15 @@ docs/              # 深度文档（内容/部署/审计）
 </details>
 
 <details>
+<summary><b>搜索为什么从 Fuse.js 换成了 Cloudflare AI Search？</b></summary>
+
+Fuse 需要下载 734 KB 全量索引，只有字面匹配；现在由 AI Search 做 hybrid vector + keyword 检索、reranker 和 query rewrite，Worker 只代理同源 `/search` 并把 chunk 聚合为页面级结果。旧索引生成、Fuse 依赖和浏览器索引下载已删除。
+</details>
+
+<details>
 <summary><b>Vercel 与 Cloudflare 的差异？</b></summary>
 
-两者跑的是同一份站点代码；Cloudflare 走 `output: "export"` 的 assets-only Worker（无服务端代码），Vercel 走原生 Next 构建。功能、SEO、OG 完全一致。
+两者跑的是同一份站点代码；Cloudflare 走 `output: "export"` 的 Worker（含 `/search` 代理、Markdown 协商与 Agent 端点），Vercel 走原生 Next 构建。生产与 Demo 已统一部署在 Cloudflare；Vercel 仅保留为模板的可选构建目标，且没有 Cloudflare Worker 的 `/search` 端点。
 </details>
 
 ## License
