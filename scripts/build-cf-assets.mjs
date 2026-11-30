@@ -18,14 +18,13 @@
  *      resolves instead of 404ing. Idempotent: unchanged copies are skipped.
  *
  * Cache policy (single source: out/_headers):
- *   - HTML is never reused by the browser without revalidation
- *     (`public, max-age=0, must-revalidate`) but the edge keeps the deployed
- *     build for a year (`s-maxage=31536000`); the deploy workflow purges the
- *     zone cache after every upload, so a new build is visible immediately and
+ *   - HTML revalidates in the browser and at the edge
+ *     (`public, max-age=0, must-revalidate`); Workers Builds switches the
+ *     deployed asset version on release, so no post-deploy purge is needed and
  *     a client can never pair new HTML with old hashed chunks.
  *   - RSC payloads (`*.txt`) get a 60 s browser TTL — enough to make repeated
  *     client navigations cheap, short enough to bound HTML/RSC version skew —
- *     with the same year-long edge TTL.
+ *     with `s-maxage=0` so the edge does not hold a deployment-specific payload.
  *   - Deployment-visible surfaces (feeds, sitemap, robots, search index,
  *     version.json, service worker) stay must-revalidate in the browser; the
  *     narrow `llms*.txt` rule overrides the RSC TTL back to must-revalidate.
