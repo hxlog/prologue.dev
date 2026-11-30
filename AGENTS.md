@@ -12,7 +12,7 @@ A content-first personal blog (Chinese, `prologue.dev`) built on **Next.js 16 Ap
 corepack enable        # once per machine — makes `yarn` resolve to the pinned Yarn 4
 yarn install           # install dependencies (node-modules linker)
 
-yarn dev               # build search index + next dev --turbopack
+yarn dev               # build manifests + next dev --turbopack
 yarn build             # same prep, then next build --turbopack
 yarn start             # serve production build
 yarn lint              # eslint (flat config in eslint.config.mjs)
