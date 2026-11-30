@@ -39,7 +39,7 @@ const TEMPLATE_WRANGLER =
           head_sampling_rate: 1,
           persist: true,
         },
-        issue_detection: {
+        issues: {
           enabled: true,
         },
       },
