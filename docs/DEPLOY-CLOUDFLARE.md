@@ -68,7 +68,7 @@ Zone-level settings that matter:
   decommissioned.
 - **Rocket Loader: off** (it breaks Next hydration).
 - **Speed Brain / Speculation Rules: off.** They duplicate Next's own prefetch and, on a Worker custom domain, made `/cdn-cgi/speculation` return the SPA's HTML instead of the rules JSON.
-- **Cloudflare Workers Builds: disabled** (its trigger was configured as `yarn run build` + `wrangler deploy`, but that build never produces `out/`). GitHub Actions is the single CI/CD path: tests → `yarn export` → verify → deploy → edge purge.
+- **Cloudflare Workers Builds: auto-build and Previews disabled.** The connected trigger used `yarn run build` + `npx wrangler deploy`; `yarn build` is the Vercel path and produces `.next`, not `out/`, so the build failed at `wrangler deploy`. The manual build command is now `yarn run export` as a fallback, but automatic production builds and Previews are off. GitHub Actions is the single CI/CD path: tests → `yarn export` → verify → deploy → edge purge.
 - **Security headers** are generated into `out/_headers`: nosniff, Referrer-Policy, Permissions-Policy, X-Frame-Options and a `frame-ancestors 'self'` CSP, inherited by every asset.
 - Keep: Always Use HTTPS, HSTS, TLS 1.3, Brotli, HTTP/3, 0-RTT, Early Hints.
 - **HTML charset**: Workers Static Assets serves `text/html` without a charset, so a zone Response Header Transform Rule sets `text/html; charset=utf-8` for extensionless HTML paths (`not path contains "."`, not `/static//og/`, and not the four extensionless feed paths). It is scoped to the preview host first and extended to apex/www at cutover.
