@@ -1731,7 +1731,6 @@ figcaption {
 .shiki,
 .shiki span {
   color: var(--shiki-light);
-  background-color: var(--shiki-light-bg);
   font-style: var(--shiki-font-style);
   font-weight: var(--shiki-font-weight);
   text-decoration: var(--shiki-text-decoration);
@@ -1739,19 +1738,32 @@ figcaption {
 html.dark .shiki,
 html.dark .shiki span {
   color: var(--shiki-dark) !important;
-  background-color: var(--shiki-dark-bg) !important;
   font-style: var(--shiki-dark-font-style) !important;
   font-weight: var(--shiki-dark-font-weight) !important;
   text-decoration: var(--shiki-dark-text-decoration) !important;
 }
 
-/* Shiki snippets in the Agent-entry modal: same theme variables and colors as
-   article code, but a compact surface that matches the RSS/copy rows. */
+/* One surface for article code and the Agent modal. The Shiki bg vars are
+   intentionally not painted: every Shiki span is transparent and this shared
+   surface sits behind both the prose <pre> and the modal wrapper. */
+.code-surface {
+  background-color: var(--surface);
+}
+
+.prose pre.code-surface {
+  background-color: var(--surface);
+}
+
+.agent-code-block.code-surface {
+  background-color: var(--surface);
+}
+
+/* Shiki snippets in the Agent-entry modal. The background comes from the
+   shared .code-surface rule above; this block owns the compact chrome. */
 .agent-code-block {
   overflow-x: auto;
   border-radius: var(--radius-control);
   border: 1px solid var(--border);
-  background-color: var(--surface-2);
   padding: 0.75rem;
 }
 

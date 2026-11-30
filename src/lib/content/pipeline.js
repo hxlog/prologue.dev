@@ -33,6 +33,7 @@ import { visit } from "unist-util-visit";
 import rehypeFigure from "../../components/rehype-figure.js";
 import rehypeMermaidPre from "../../components/rehype-mermaid-pre.js";
 import rehypeTableWrap from "../../components/rehype-table-wrap.js";
+import rehypeCodeSurface from "../../components/rehype-code-surface.js";
 import { SHIKI_OPTIONS } from "../shiki-config.js";
 
 const YOUTUBE_ID = /^[\w-]{11}$/;
@@ -128,6 +129,7 @@ async function getProcessor() {
         // part of the exported HTML, so the no-JS page gets it too.
         .use(rehypeTableWrap)
         .use(rehypeShiki, SHIKI_OPTIONS)
+        .use(rehypeCodeSurface)
         .use(rehypeStringify); // NO options
     })();
   }

@@ -5,7 +5,7 @@
 export default function ShikiCode({ html }) {
   return (
     <div
-      className="agent-code-block"
+      className="agent-code-block code-surface"
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
