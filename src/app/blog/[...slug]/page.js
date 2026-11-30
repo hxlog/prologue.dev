@@ -92,6 +92,16 @@ export async function generateMetadata(props) {
       tags: post.tags,
       section: post.tags?.[0],
     },
+    search: {
+      type: "post",
+      published: post.publishDate,
+      updated: post.lastmod || post.publishDate,
+      tags: post.tags,
+      frontmatter: {
+        ...(post.frontmatter || {}),
+        readingTime: post.readingTime,
+      },
+    },
   });
 }
 

@@ -77,4 +77,8 @@ export const metadata = buildMetadata({
   path: "/",
   type: "website",
   image: siteImage(),
+  search: {
+    type: "page",
+    frontmatter: { title: siteMetadata.siteName, description: siteMetadata.description },
+  },
 });

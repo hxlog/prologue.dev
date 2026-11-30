@@ -27,7 +27,6 @@
     "@tailwindcss/postcss": "^4.3.5",
     "date-fns": "^4.4.0",
     "feed": "^6.0.0",
-    "fuse.js": "^7.5.0",
     "github-slugger": "^2.0.0",
     "gray-matter": "^4.0.3",
     "hast-util-whitespace": "^3.0.0",

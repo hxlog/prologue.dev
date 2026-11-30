@@ -25,6 +25,19 @@ const AGENT = siteMetadata.agent;
 const CONTENT_SIGNAL = "search=yes, ai-input=yes, ai-train=no";
 const MARKDOWN_PREFIX = "/__markdown";
 
+// Cloudflare AI Search public endpoint (search-only). The Worker proxy keeps
+// /search same-origin and lets the site enforce its allowed browser hosts
+// without exposing AI Search CORS configuration to the client.
+const AI_SEARCH_SEARCH_URL =
+  "https://e40fe21c-40ae-4653-b86d-18d223f2d2c8.search.ai.cloudflare.com/search";
+const SEARCH_ORIGINS = new Set([
+  "https://prologue.dev",
+  "https://www.prologue.dev",
+  "https://test.prologue.dev",
+  "http://localhost:3000",
+  "http://localhost:3108",
+]);
+
 /** The response should prefer Markdown over HTML for this Accept header. */
 function prefersMarkdown(accept) {
   if (!accept) return false;
@@ -135,6 +148,58 @@ async function markdownResponse(request, env, url) {
   return new Response(request.method === "HEAD" ? null : markdown, {
     status: 200,
     headers,
+  });
+}
+
+/**
+ * Same-origin POST /search proxy. AI Search remains the retrieval engine; this
+ * function only adds the site's CORS/allow-list contract and keeps cache
+ * headers out of the search result path. The client and endpoint both use the
+ * existing dialog result contract, so no AI Search response is exposed raw to
+ * the DOM.
+ */
+async function searchProxy(request) {
+  const origin = request.headers.get("origin") || "";
+  const allowed = origin ? SEARCH_ORIGINS.has(origin) : true;
+  if (request.method === "OPTIONS") {
+    return new Response(null, {
+      status: allowed ? 204 : 403,
+      headers: {
+        "access-control-allow-origin": origin || "*",
+        "access-control-allow-methods": "POST, OPTIONS",
+        "access-control-allow-headers": "content-type",
+        "access-control-max-age": "86400",
+        vary: "Origin",
+      },
+    });
+  }
+  if (request.method !== "POST") {
+    return new Response(JSON.stringify({ success: false, errors: [{ message: "method not allowed" }] }), {
+      status: 405,
+      headers: { "content-type": "application/json; charset=utf-8", allow: "POST, OPTIONS" },
+    });
+  }
+  if (!allowed) {
+    return new Response(JSON.stringify({ success: false, errors: [{ message: "origin not allowed" }] }), {
+      status: 403,
+      headers: { "content-type": "application/json; charset=utf-8" },
+    });
+  }
+
+  const response = await fetch(AI_SEARCH_SEARCH_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: await request.text(),
+  });
+  const body = await response.text();
+  return new Response(body, {
+    status: response.status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      vary: "Origin",
+      ...(origin ? { "access-control-allow-origin": origin } : {}),
+    },
   });
 }
 
@@ -346,7 +411,7 @@ async function mcpEndpoint(request) {
       return result({
         content: [{
           type: "text",
-          text: "API catalog: " + SITE + "/.well-known/api-catalog\nOpenAPI: " + SITE + "/.well-known/openapi.json\nAuth: " + SITE + "/auth.md\nA2A card: " + SITE + "/.well-known/agent-card.json\nFeeds: " + SITE + "/rss, " + SITE + "/atomfeed, " + SITE + "/jsonfeed\nSearch corpus: " + SITE + "/search-index.json",
+          text: "API catalog: " + SITE + "/.well-known/api-catalog\nOpenAPI: " + SITE + "/.well-known/openapi.json\nAuth: " + SITE + "/auth.md\nA2A card: " + SITE + "/.well-known/agent-card.json\nFeeds: " + SITE + "/rss, " + SITE + "/atomfeed, " + SITE + "/jsonfeed",
         }],
         isError: false,
       });
@@ -386,6 +451,9 @@ const worker = {
     const url = new URL(request.url);
     const isPreview = Boolean(TEST_HOST) && url.hostname === TEST_HOST;
 
+    if (url.pathname === "/search") {
+      return searchProxy(request);
+    }
     if (url.pathname === "/mcp") {
       return previewResponse(await mcpEndpoint(request), isPreview);
     }

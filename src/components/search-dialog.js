@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { scheduleIdlePreload } from "../lib/idle-preload";
 
 let panelPromise = null;
 function loadPanel() {
@@ -13,22 +12,6 @@ function loadPanel() {
     });
   }
   return panelPromise;
-}
-
-/* The corpus (and Fuse) lives in its own lazily-imported chunk: it must not land
-   in the navbar shell. Only explicit search intent imports it; the idle preload
-   below warms the panel module plus the 36 KB lite corpus (never the full body
-   corpus), so the first search has no network wait but the page load does not
-   pay for 734 KB. */
-let searchClientPromise = null;
-function loadSearchClient() {
-  if (!searchClientPromise) {
-    searchClientPromise = import("../lib/search-client").catch((error) => {
-      searchClientPromise = null;
-      throw error;
-    });
-  }
-  return searchClientPromise;
 }
 
 const Panel = dynamic(loadPanel, { ssr: false });
@@ -52,40 +35,13 @@ export default function SearchDialog() {
     loadPanel().catch(() => {});
   }, []);
 
-  /* Explicit search intent: hover / focus / open. Start the index download and
-     the local Fuse build while the pointer is still moving, so the first
-     keystroke does not wait on a 734 KB fetch. Failures are ignored here: the
-     panel renders its own error state and Retry. */
+  /* Explicit search intent: hover / focus / open. Only the dialog module is
+     warmed here; AI Search runs over the network and must not be queried until
+     the reader actually types. Failures are ignored: the panel has its own
+     error/Retry state. */
   const preload = useCallback(() => {
     preloadPanel();
-    loadSearchClient()
-      .then((client) => client.preloadSearchIndex())
-      .catch(() => {});
   }, [preloadPanel]);
-
-  /* Idle preload warms only the 36 KB lite corpus as plain data: importing the
-     panel/Fuse chunks here would add unused JS to every first load (Lighthouse
-     flags it), while the intent preload below still warms the dialog code. */
-  useEffect(
-    () =>
-      scheduleIdlePreload(() => {
-        fetch("/search-index-lite.json")
-          .then((response) => (response.ok ? response.json() : null))
-          .then((items) => {
-            if (!Array.isArray(items)) return;
-            try {
-              window.sessionStorage.setItem(
-                "site.search.v1:/search-index-lite.json",
-                JSON.stringify(items)
-              );
-            } catch {
-              /* storage unavailable: the intent load fetches the corpus again */
-            }
-          })
-          .catch(() => {});
-      }),
-    []
-  );
 
   const openDialog = useCallback(() => {
     preload();

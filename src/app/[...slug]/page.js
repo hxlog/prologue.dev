@@ -37,6 +37,13 @@ export async function generateMetadata(props) {
     path: `/${page.slugAsParams}`,
     type: "website",
     image: defaultOgImage(page.title),
+    search: {
+      type: "page",
+      published: page.publishDate,
+      updated: page.lastmod || page.publishDate,
+      tags: page.tags,
+      frontmatter: page.frontmatter || {},
+    },
   });
 }
 

@@ -2312,6 +2312,9 @@ html.dark .shiki span {
 .search-result[data-kind="page"] .search-result-dot {
   background: var(--secondary);
 }
+.search-result[data-kind="tag"] .search-result-dot {
+  background: var(--sky);
+}
 .search-result-title {
   grid-area: title;
   min-width: 0;
@@ -2348,6 +2351,9 @@ html.dark .shiki span {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.search-result-score {
+  color: var(--secondary);
+}
 
 .search-dialog-foot {
   display: flex;
@@ -2365,8 +2371,23 @@ html.dark .shiki span {
   align-items: center;
   gap: 0.25rem;
 }
-.search-dialog-count {
+.search-dialog-sort {
   margin-left: auto;
+  padding: 0.2rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.search-dialog-sort:hover {
+  color: var(--foreground);
+  border-color: var(--border-strong);
+}
+.search-dialog-count {
+  margin-left: 0;
 }
 
 .search-dialog-hint,

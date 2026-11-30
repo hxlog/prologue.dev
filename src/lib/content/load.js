@@ -215,6 +215,10 @@ function buildDocument(file, { requirePublishDate = true } = {}) {
     // Contentlayer2's output; optionalDate returns undefined there, which every
     // consumer already guards for with `post.lastmod ? ... : ...`.
     categories: stringList(file, data, "categories"),
+    // Raw YAML frontmatter is kept for the AI Search metadata bridge. The
+    // rendered HTML only needs the normalized fields above; the full object is
+    // serialized into a <meta name="frontmatter"> tag at render time.
+    frontmatter: data,
 
     slug: `/${flattenedPath}`.toLowerCase(),
     urlslug: `/${flattenedPath}`,

@@ -1,279 +1,238 @@
-import Fuse from "fuse.js";
+import siteMetadata from "../../data/sitemetadata.js";
+import { formatDate, readingTimeLabel } from "./date.js";
 
 /**
- * Browser-side site search.
+ * Browser client for the Cloudflare AI Search public endpoint.
  *
- * The corpus is a build-time artifact (public/search-index.json, written by
- * scripts/build-search-index.mjs) and now ships to the browser instead of being
- * queried through /api/search. The Fuse configuration and the result shape are
- * copied from the old route handler so the dialog renderer, snippets, grouping,
- * keyboard navigation and the footer text do not change.
+ * Unlike the previous Fuse.js path there is no corpus download: the search
+ * endpoint returns chunk-level results and this module folds them back into
+ * one row per page, preserving the dialog's existing result contract:
  *
- * Cost, measured 2026-11-24 on the real corpus (66 documents):
- *   raw 734,182 B, gzip 332,669 B, brotli 256,492 B.
- * The index is therefore only fetched on search intent (trigger hover/focus,
- * panel open), never on page load; the module-level promise dedupes it for the
- * lifetime of the tab, and a failed load is not memoised so Retry can recover.
+ *   { type, href, title, description, date, read, tags, snippet, score }
  */
 
 export const MIN_QUERY = 2;
 export const RESULT_LIMIT = 12;
+export const MAX_CHUNKS = 30;
 export const SNIPPET_LENGTH = 152;
-export const SEARCH_INDEX_URL = "/search-index.json";
 
-// Same cap as the old route handler: q = query.trim().slice(0, 80).
 const QUERY_MAX_LENGTH = 80;
+const SEARCH_ENDPOINT = String(siteMetadata.searchEndpoint || "").trim();
+const SITE_NAME = String(siteMetadata.siteName || "");
+const RESULT_CACHE = new Map();
 
-// Identical to the Fuse options in the former /api/search route handler.
-const FUSE_OPTIONS = {
-  keys: [
-    { name: "title", weight: 1 },
-    { name: "tagLabels", weight: 0.8 },
-    { name: "description", weight: 0.7 },
-    { name: "body", weight: 0.5 },
-  ],
-  // Matches anywhere, not just near the start — the body is long and the phrase
-  // the reader remembers is usually in the middle.
-  ignoreLocation: true,
-  threshold: 0.32,
-  minMatchCharLength: 2,
-  includeMatches: true,
-  includeScore: true,
-};
-
-/**
- * A window of body text around the first hit, split into highlighted and plain
- * segments. If the match was in the title/tags/description only, the body's
- * opening is shown unhighlighted — the result still needs context.
- *
- * Copied verbatim from the old route handler so snippets stay byte-identical.
- */
-export function buildSnippet(item, matches) {
-  const body = item.body || "";
-  const bodyMatch = matches?.find((match) => match.key === "body");
-  const indices = (bodyMatch?.indices || [])
-    .slice(0, 3)
-    .sort((a, b) => a[0] - b[0]);
-
-  if (!indices.length) {
-    const fallback = (item.description || body).trim().slice(0, SNIPPET_LENGTH - 32);
-    return fallback ? [{ text: fallback, hit: false }] : [];
-  }
-
-  const first = indices[0][0];
-  let start = Math.max(0, first - 52);
-  let end = Math.min(body.length, start + SNIPPET_LENGTH);
-  if (end - start < 110) start = Math.max(0, end - 130);
-
-  const text = body.slice(start, end);
-  const segments = [];
-  let cursor = 0;
-
-  for (const [from, to] of indices) {
-    const hitStart = Math.max(0, from - start);
-    const hitEnd = Math.min(text.length, to + 1 - start);
-    if (hitEnd <= cursor || hitStart >= text.length) continue;
-    if (hitStart > cursor) {
-      segments.push({ text: text.slice(cursor, hitStart), hit: false });
-    }
-    segments.push({ text: text.slice(hitStart, hitEnd), hit: true });
-    cursor = hitEnd;
-  }
-  if (cursor < text.length) {
-    segments.push({ text: text.slice(cursor), hit: false });
-  }
-
-  return segments;
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/**
- * Build a reusable searcher over an already-parsed index array.
- * The Fuse instance is created once per index; every keystroke only queries it.
- */
-export function createSearch(items) {
-  const fuse = new Fuse(items, FUSE_OPTIONS);
+function decodeEntities(value) {
+  return String(value || "")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+function stripHtml(value) {
+  return decodeEntities(String(value || "").replace(/<[^>]*>/g, " "));
+}
+
+function normaliseSpace(value) {
+  return String(value || "").replace(/\s+/g, " ").trim();
+}
+
+function parseFrontmatter(metadata) {
+  const raw = metadata?.frontmatter;
+  if (typeof raw !== "string" || raw.length === 0) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function stripSiteSuffix(title) {
+  const clean = normaliseSpace(title);
+  if (!clean || !SITE_NAME) return clean;
+  return clean.replace(new RegExp("\\s+-\\s+" + escapeRegExp(SITE_NAME) + "$"), "").trim();
+}
+
+function hrefFromKey(key) {
+  if (typeof key !== "string" || key.length === 0) return "";
+  try {
+    const url = new URL(key);
+    return url.pathname || "/";
+  } catch {
+    return key.startsWith("/") ? key : "/" + key;
+  }
+}
+
+function typeFromResult(metadata, frontmatter, href) {
+  const explicit = String(metadata?.type || frontmatter?.type || "").toLowerCase();
+  if (explicit === "post" || explicit === "page" || explicit === "tag") return explicit;
+  if (href === "/" || href === "/blog" || href === "/microblog" || href === "/links") return "page";
+  if (href.startsWith("/tags/")) return "tag";
+  if (href.startsWith("/blog/")) return "post";
+  return "page";
+}
+
+function dateValue(value) {
+  if (!value) return 0;
+  const parsed = Date.parse(String(value));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function tagsFrom(metadata, frontmatter) {
+  if (Array.isArray(frontmatter?.tags)) return frontmatter.tags.map(String);
+  const raw = metadata?.tags;
+  if (typeof raw === "string" && raw.trim()) return raw.split(",").map((tag) => tag.trim()).filter(Boolean);
+  return [];
+}
+
+function scoreOf(chunk) {
+  const score = Number(chunk?.score);
+  if (Number.isFinite(score)) return Math.max(0, Math.min(1, score));
+  const rerank = Number(chunk?.scoring_details?.reranking_score);
+  if (Number.isFinite(rerank)) return Math.max(0, Math.min(1, rerank));
+  const vector = Number(chunk?.scoring_details?.vector_score);
+  if (Number.isFinite(vector)) return Math.max(0, Math.min(1, vector));
+  return 0;
+}
+
+function queryTokens(query) {
+  return [...new Set(String(query || "").toLowerCase().split(/\s+/).filter((token) => token.length >= 2))];
+}
+
+function buildSnippet(text, query) {
+  const cleaned = normaliseSpace(stripHtml(text));
+  if (!cleaned) return [];
+  const tokens = queryTokens(query);
+  let first = -1;
+  for (const token of tokens) {
+    const index = cleaned.toLowerCase().indexOf(token);
+    if (index >= 0 && (first < 0 || index < first)) first = index;
+  }
+  let start = first >= 0 ? Math.max(0, first - 48) : 0;
+  let end = Math.min(cleaned.length, start + SNIPPET_LENGTH);
+  if (end - start < 100) start = Math.max(0, end - 130);
+  const window = cleaned.slice(start, end);
+  if (!tokens.length || first < 0) return [{ text: window, hit: false }];
+
+  const pattern = new RegExp("(" + tokens.map(escapeRegExp).join("|") + ")", "giu");
+  const parts = window.split(pattern).filter(Boolean);
+  return parts.map((part) => ({
+    text: part,
+    hit: tokens.some((token) => part.toLowerCase() === token),
+  }));
+}
+
+function resultFromChunk(chunk, query) {
+  const item = chunk?.item || {};
+  const metadata = item.metadata || {};
+  const frontmatter = parseFrontmatter(metadata);
+  const href = hrefFromKey(item.key);
+  if (!href) return null;
+  const type = typeFromResult(metadata, frontmatter, href);
+  const title = stripSiteSuffix(metadata.title || frontmatter.title || href);
+  const published = frontmatter.publishDate || metadata.published || "";
+  const updated = frontmatter.lastmod || metadata.updated || published;
+  const dateMs = dateValue(published) || dateValue(updated) || Number(item.timestamp) || 0;
+  const updatedMs = dateValue(updated) || dateMs;
+  const read = readingTimeLabel(frontmatter.readingTime);
+  const snippetSource = chunk?.text || metadata.description || frontmatter.description || "";
 
   return {
-    search(rawQuery) {
-      const started = performance.now();
-      const q = String(rawQuery ?? "")
-        .trim()
-        .slice(0, QUERY_MAX_LENGTH);
-
-      if (q.length < MIN_QUERY) {
-        return { q, results: [], took: 0 };
-      }
-
-      const results = fuse
-        .search(q, { limit: RESULT_LIMIT })
-        .map(({ item, matches }) => ({
-          type: item.type,
-          href: item.href,
-          title: item.title,
-          description: item.description,
-          date: item.dateLabel || "",
-          read: item.read || "",
-          tags: item.tagLabels || [],
-          snippet: buildSnippet(item, matches),
-        }))
-        /* Group posts before pages, preserving Fuse's score order inside each
-           group, exactly like the old /api/search handler. */
-        .sort((a, b) => (a.type === "post" ? 0 : 1) - (b.type === "post" ? 0 : 1));
-
-      return { q, results, took: Math.round(performance.now() - started) };
-    },
+    type,
+    href,
+    title: normaliseSpace(title),
+    description: normaliseSpace(frontmatter.description || metadata.description || ""),
+    date: dateMs ? formatDate(dateMs) : "",
+    dateValue: dateMs,
+    updatedValue: updatedMs,
+    read,
+    tags: tagsFrom(metadata, frontmatter),
+    score: scoreOf(chunk),
+    snippet: buildSnippet(snippetSource, query),
   };
 }
 
-/**
- * One-shot helper: index array + query -> the exact former /api/search response
- * shape ({ q, results, took }). Used by the Node verification test and kept
- * exported so the old server handler and this module can be diffed directly.
- */
-export function searchItems(items, query) {
-  return createSearch(items).search(query);
-}
-
-const INDEX_URL = SEARCH_INDEX_URL;
-const LITE_INDEX_URL = "/search-index-lite.json";
-const CACHE_PREFIX = "site.search.v1:";
-
-function readSession(key) {
-  try {
-    const raw = window.sessionStorage.getItem(CACHE_PREFIX + key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : null;
-  } catch {
-    return null;
+function dedupeByPage(results) {
+  const byHref = new Map();
+  for (const result of results) {
+    if (!result) continue;
+    const existing = byHref.get(result.href);
+    if (!existing || result.score > existing.score) byHref.set(result.href, result);
   }
+  return [...byHref.values()];
 }
 
-function writeSession(key, items) {
-  try {
-    window.sessionStorage.setItem(CACHE_PREFIX + key, JSON.stringify(items));
-  } catch {
-    /* storage full / disabled: the network path still works */
-  }
+export function isSearchConfigured() {
+  return Boolean(SEARCH_ENDPOINT);
 }
 
-function loadIndexFrom(url) {
-  if (typeof window === "undefined") {
-    return Promise.reject(new Error("search index is browser-only"));
-  }
-  const cached = readSession(url);
-  if (cached) return Promise.resolve(cached);
-  return fetch(url)
-    .then((response) => {
-      if (!response.ok) {
-        throw new Error("search index request failed: " + response.status);
-      }
-      return response.json();
-    })
-    .then((items) => {
-      if (!Array.isArray(items)) throw new Error("search index is not an array");
-      writeSession(url, items);
-      return items;
-    });
-}
-
-let fullIndexPromise = null;
-export function loadSearchIndex() {
-  if (!fullIndexPromise) {
-    fullIndexPromise = loadIndexFrom(INDEX_URL).catch((error) => {
-      fullIndexPromise = null;
-      throw error;
-    });
-  }
-  return fullIndexPromise;
-}
-
-let liteIndexPromise = null;
-function loadLiteIndex() {
-  if (!liteIndexPromise) {
-    liteIndexPromise = loadIndexFrom(LITE_INDEX_URL).catch((error) => {
-      liteIndexPromise = null;
-      throw error;
-    });
-  }
-  return liteIndexPromise;
-}
-
-let fullSearcherPromise = null;
-export function getSearcher() {
-  if (!fullSearcherPromise) {
-    fullSearcherPromise = loadSearchIndex()
-      .then((items) => createSearch(items))
-      .catch((error) => {
-        fullSearcherPromise = null;
-        throw error;
-      });
-  }
-  return fullSearcherPromise;
-}
-
-let liteSearcherPromise = null;
-export function getLiteSearcher() {
-  if (!liteSearcherPromise) {
-    liteSearcherPromise = loadLiteIndex()
-      .then((items) => createSearch(items))
-      .catch((error) => {
-        liteSearcherPromise = null;
-        throw error;
-      });
-  }
-  return liteSearcherPromise;
-}
-
-/**
- * Two-stage load used by the dialog: hand the caller the lite searcher as soon
- * as it is usable (first results in a few hundred ms), then the full-body
- * searcher when it arrives (so body matches are added without another click).
- * Rejects only if both stages fail.
- */
-export function loadSearchEngines(onEngine) {
-  const lite = getLiteSearcher();
-  const full = getSearcher();
-  return lite
-    .then((engine) => {
-      onEngine?.(engine);
-      return full;
-    })
-    .then((engine) => {
-      onEngine?.(engine);
-      return engine;
-    })
-    .catch((error) => {
-      /* Lite failed but the full index may still work (and vice versa). */
-      return full.then((engine) => {
-        onEngine?.(engine);
-        return engine;
-      }).catch(() => {
-        throw error;
-      });
-    });
-}
-
-/** Idle preload: warm only the 36 KB lite corpus (no body text). */
-export function preloadLiteIndex() {
-  return getLiteSearcher().then(
-    () => true,
-    () => false
-  );
-}
-
-/** Intent preload: warm the lite corpus immediately, full body in background. */
-export function preloadSearchIndex() {
-  return Promise.all([
-    getLiteSearcher().then(() => true, () => false),
-    getSearcher().then(() => true, () => false),
-  ]).then(([lite, full]) => lite || full);
-}
-
-/** Drop in-memory failures so the Retry button can start a fresh attempt. */
 export function resetSearchCache() {
-  fullIndexPromise = null;
-  liteIndexPromise = null;
-  fullSearcherPromise = null;
-  liteSearcherPromise = null;
+  RESULT_CACHE.clear();
+}
+
+export async function searchSite(rawQuery, { signal } = {}) {
+  const q = String(rawQuery || "").trim().slice(0, QUERY_MAX_LENGTH);
+  if (q.length < MIN_QUERY) return { q, results: [], took: 0 };
+  if (!isSearchConfigured()) throw new Error("AI Search endpoint is not configured");
+
+  const cached = RESULT_CACHE.get(q);
+  if (cached) return cached;
+
+  const started = performance.now();
+  const response = await fetch(SEARCH_ENDPOINT, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      messages: [{ role: "user", content: q }],
+      ai_search_options: {
+        retrieval: {
+          retrieval_type: "hybrid",
+          max_num_results: MAX_CHUNKS,
+          match_threshold: 0.2,
+          keyword_match_mode: "or",
+        },
+        reranking: { enabled: true, model: "@cf/baai/bge-reranker-base" },
+        cache: { enabled: true, cache_threshold: "close_enough" },
+      },
+    }),
+    signal,
+    credentials: "omit",
+  });
+
+  if (!response.ok) throw new Error("search endpoint returned " + response.status);
+  const payload = await response.json();
+  if (!payload?.success || !payload.result) {
+    throw new Error(payload?.errors?.[0]?.message || "search endpoint returned an error");
+  }
+
+  const chunks = Array.isArray(payload.result.chunks) ? payload.result.chunks : [];
+  const results = dedupeByPage(chunks.map((chunk) => resultFromChunk(chunk, q)))
+    .sort(compareRelevance)
+    .slice(0, RESULT_LIMIT);
+  const data = { q, results, took: Math.round(performance.now() - started) };
+  RESULT_CACHE.set(q, data);
+  return data;
+}
+
+function compareRelevance(a, b) {
+  return b.score - a.score || b.dateValue - a.dateValue || a.href.localeCompare(b.href);
+}
+
+function compareDate(a, b) {
+  return b.dateValue - a.dateValue || b.score - a.score || a.href.localeCompare(b.href);
+}
+
+export function sortResults(results, mode) {
+  const copy = [...results];
+  copy.sort(mode === "date" ? compareDate : compareRelevance);
+  return copy;
 }

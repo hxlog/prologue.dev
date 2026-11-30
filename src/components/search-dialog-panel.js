@@ -11,7 +11,13 @@ import {
 } from "react";
 import { Dialog, DialogPanel, Transition, TransitionChild } from "@headlessui/react";
 import { useRouter } from "next/navigation";
-import { MIN_QUERY, loadSearchEngines, resetSearchCache } from "../lib/search-client";
+import {
+  MIN_QUERY,
+  isSearchConfigured,
+  resetSearchCache,
+  searchSite,
+  sortResults,
+} from "../lib/search-client";
 
 /**
  * Site-wide search dialog.
@@ -36,9 +42,8 @@ export default function SearchDialogPanel({ open, onClose }) {
   const [active, setActive] = useState(0);
   const [took, setTook] = useState(0);
   const [retryToken, setRetryToken] = useState(0);
-  const [searcher, setSearcher] = useState(null);
-  const [indexFailed, setIndexFailed] = useState(false);
-  const startedRef = useRef(false);
+  const [sortMode, setSortMode] = useState("relevance");
+  const requestRef = useRef(null);
 
   // The input stays bound to the immediate value; results are computed from the
   // deferred one so typing never waits on Fuse.
@@ -48,6 +53,8 @@ export default function SearchDialogPanel({ open, onClose }) {
   const listRef = useRef(null);
 
   const reset = useCallback(() => {
+    requestRef.current?.abort();
+    requestRef.current = null;
     setQuery("");
     setResults([]);
     setStatus("idle");
@@ -60,75 +67,66 @@ export default function SearchDialogPanel({ open, onClose }) {
     reset();
   }, [onClose, reset]);
 
-  /* Search corpus load. The index is fetched and its Fuse table built once per
-     tab (module-level promise in search-client.js); this effect only wires the
-     result into panel state. It also runs on reopen, which is the only chance to
-     retry after a failed load, because a rejection is not memoised.
-
-     Every state write happens inside a timer/promise continuation, never
-     synchronously in an effect body: that is both what the React compiler lint
-     requires and what keeps typing from cascading renders. */
-  useEffect(() => {
-    if (!open) {
-      startedRef.current = false;
-      return undefined;
-    }
-    if (startedRef.current) return undefined;
-    startedRef.current = true;
-    let cancelled = false;
-
-    /* Two stages, one dialog: the lite corpus (no body text) resolves first so
-       title/tag/description matches appear within a few hundred ms; the full
-       corpus then replaces the searcher and the effect below re-runs the query
-       so body matches are added silently. */
-    loadSearchEngines((engine) => {
-      if (cancelled) return;
-      startTransition(() => {
-        setSearcher(engine);
-        setIndexFailed(false);
-      });
-    }).catch(() => {
-      if (cancelled) return;
-      startTransition(() => setIndexFailed(true));
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [open, retryToken]);
-
-  /* Local query. Old results stay on screen while the next ones are computed
-     (the progress line is the only "busy" signal), matching the old network
-     behaviour. The 0 ms timer keeps this a continuation rather than a
-     synchronous state write in the effect body. */
+  /* Network search. Keep old rows on screen while the next query is in flight
+     (same as the old local Fuse behaviour), debounce to avoid one AI Search
+     query per keystroke, and abort stale requests so out-of-order responses
+     cannot replace the current query. */
   useEffect(() => {
     if (!open) return undefined;
     const q = deferredQuery.trim();
 
-    const timer = setTimeout(() => {
-      if (q.length < MIN_QUERY) {
+    requestRef.current?.abort();
+    requestRef.current = null;
+
+    if (q.length < MIN_QUERY) {
+      const idleTimer = setTimeout(() => {
         setResults([]);
         setStatus("idle");
         setTook(0);
-        return;
-      }
+      }, 0);
+      return () => clearTimeout(idleTimer);
+    }
+    if (!isSearchConfigured()) {
+      const errorTimer = setTimeout(() => {
+        setResults([]);
+        setStatus("error");
+        setTook(0);
+      }, 0);
+      return () => clearTimeout(errorTimer);
+    }
 
-      if (!searcher) {
-        setStatus(indexFailed ? "error" : "loading");
-        return;
-      }
+    const loadingTimer = setTimeout(() => setStatus("loading"), 0);
+    const timer = setTimeout(() => {
+      const controller = new AbortController();
+      requestRef.current = controller;
+      searchSite(q, { signal: controller.signal })
+        .then((data) => {
+          if (controller.signal.aborted) return;
+          startTransition(() => {
+            setResults(data.results);
+            setTook(data.took);
+            setStatus("ready");
+            setActive(0);
+          });
+        })
+        .catch((error) => {
+          if (controller.signal.aborted || error?.name === "AbortError") return;
+          if (error) {
+            startTransition(() => setStatus("error"));
+          }
+        });
+    }, 250);
 
-      startTransition(() => {
-        const data = searcher.search(q);
-        setResults(data.results);
-        setTook(data.took);
-        setStatus("ready");
-        setActive(0);
-      });
-    }, 0);
+    return () => {
+      clearTimeout(loadingTimer);
+      clearTimeout(timer);
+    };
+  }, [open, deferredQuery, retryToken]);
 
-    return () => clearTimeout(timer);
-  }, [open, deferredQuery, searcher, indexFailed]);
+  useEffect(() => {
+    if (!open) return undefined;
+    return () => requestRef.current?.abort();
+  }, [open]);
 
   /* Headless UI only applies initialFocus on mount. Reopening during the leave
      transition reuses the same Dialog, so put the caret back in the field by
@@ -168,8 +166,10 @@ export default function SearchDialogPanel({ open, onClose }) {
     }
   };
 
-  const posts = results.filter((result) => result.type === "post");
-  const pages = results.filter((result) => result.type === "page");
+  const sorted = sortResults(results, sortMode);
+  const posts = sorted.filter((result) => result.type === "post");
+  const pages = sorted.filter((result) => result.type === "page");
+  const tagPages = sorted.filter((result) => result.type === "tag");
   const loading = status === "loading";
   const showSkeleton = loading && results.length === 0;
 
@@ -307,6 +307,26 @@ export default function SearchDialogPanel({ open, onClose }) {
                     </>
                   ) : null}
 
+                  {tagPages.length > 0 ? (
+                    <>
+                      <p className="search-dialog-group">
+                        标签 <em>{tagPages.length}</em>
+                      </p>
+                      {tagPages.map((result, index) => {
+                        const rowIndex = posts.length + pages.length + index;
+                        return (
+                          <ResultRow
+                            key={result.href}
+                            result={result}
+                            active={active === rowIndex}
+                            onHover={() => setActive(rowIndex)}
+                            onSelect={() => go(result)}
+                          />
+                        );
+                      })}
+                    </>
+                  ) : null}
+
                   {status === "ready" && results.length === 0 ? (
                     <div className="search-dialog-empty">
                       <b>没有找到「{query.trim()}」</b>
@@ -323,7 +343,7 @@ export default function SearchDialogPanel({ open, onClose }) {
                           type="button"
                           className="search-dialog-retry"
                           onClick={() => {
-                            setIndexFailed(false);
+                            resetSearchCache();
                             setRetryToken((token) => token + 1);
                           }}
                         >
@@ -351,6 +371,20 @@ export default function SearchDialogPanel({ open, onClose }) {
                   <span className="search-dialog-key hidden sm:inline-flex">
                     <kbd>esc</kbd> 关闭
                   </span>
+                  <button
+                    type="button"
+                    className="search-dialog-sort"
+                    onClick={() =>
+                      setSortMode((mode) => (mode === "relevance" ? "date" : "relevance"))
+                    }
+                    aria-label={
+                      sortMode === "relevance"
+                        ? "当前按相关度排序，切换为按日期排序"
+                        : "当前按日期排序，切换为按相关度排序"
+                    }
+                  >
+                    {sortMode === "relevance" ? "相关度" : "日期"} <span aria-hidden="true">↓</span>
+                  </button>
                   <span className="search-dialog-count">
                     {status === "ready"
                       ? "共 " + results.length + " 条结果 · " + took + "ms"
@@ -371,13 +405,17 @@ function ResultRow({ result, active, onHover, onSelect }) {
   const meta =
     result.type === "page"
       ? "页面"
-      : [result.date, result.read].filter(Boolean).join(" · ");
+      : result.type === "tag"
+        ? "标签"
+        : [result.date, result.read].filter(Boolean).join(" · ");
+  const score = Math.round(Math.max(0, Math.min(1, result.score || 0)) * 100);
 
   return (
     <a
       href={result.href}
       className="search-result"
       data-kind={result.type}
+      data-score={score}
       data-active={active ? "true" : undefined}
       role="option"
       aria-selected={active ? "true" : undefined}
@@ -398,7 +436,12 @@ function ResultRow({ result, active, onHover, onSelect }) {
           part.hit ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>
         )}
       </span>
-      <span className="search-result-meta">{meta}</span>
+      <span className="search-result-meta">
+        {meta ? <span>{meta}</span> : null}
+        <span className="search-result-score" title={`相关度 ${score}%`}>
+          {meta ? " · " : ""}相关度 {score}%
+        </span>
+      </span>
     </a>
   );
 }

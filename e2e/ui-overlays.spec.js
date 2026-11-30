@@ -1,18 +1,23 @@
 import { test, expect } from "@playwright/test";
+import { mockSearch } from "./search-mock.js";
 
 test.describe("lazy navigation overlays", () => {
   test("search dialog opens, searches and closes", async ({ page }) => {
+    await mockSearch(page);
     await page.goto("/");
     await page.getByRole("button", { name: /搜索全站/ }).click();
     const panel = page.locator(".search-dialog-panel");
     await expect(panel).toBeVisible();
     await panel.locator("#site-search").fill("经济");
     await expect(panel.getByRole("option").first()).toBeVisible();
+    await expect(panel.getByText("相关度", { exact: false })).toBeVisible();
+    await expect(panel.getByRole("button", { name: /排序/ })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
   });
 
   test("search clears its query after Ctrl/Cmd+K close", async ({ page }) => {
+    await mockSearch(page);
     await page.goto("/");
     const trigger = page.getByRole("button", { name: /搜索全站/ });
     await trigger.click();

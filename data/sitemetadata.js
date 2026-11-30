@@ -35,6 +35,8 @@ const siteMetadata = {
   keywords: ["prologue", "序章", "槐序", "槐序的序章"],
   siteUrl,
   testUrl: "https://test.prologue.dev",
+  // Public AI Search endpoint (custom domain -> search.prologue.dev/search).
+  searchEndpoint: "/search",
   siteRepo: "prologue.dev",
   repoid: "R_kgDOHl4HGg",
   categoryid: "DIC_kwDOHl4HGs4CP_Jc",

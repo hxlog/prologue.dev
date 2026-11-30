@@ -29,6 +29,13 @@ export async function generateMetadata() {
         { url: absoluteUrl("/microblog/rss"), title: "微博 RSS" },
       ],
     },
+    search: {
+      type: "page",
+      frontmatter: {
+        title: siteMetadata.pages.microblog.title,
+        description: siteMetadata.pages.microblog.description,
+      },
+    },
   });
 }
 

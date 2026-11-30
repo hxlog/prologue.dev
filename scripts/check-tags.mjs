@@ -12,31 +12,24 @@
  *   WARN   a canonical tag with fewer than 3 posts           (a one-post page)
  *   INFO   the distribution
  *
- * Reads public/search-index.json, which `yarn build` regenerates, so it runs in
- * a second without touching the content pipeline. Exit code is 1 only on ERROR.
+ * Reads the content loader directly so the report no longer depends on a
+ * browser search corpus. Exit code is 1 only on ERROR.
  *
  *   node scripts/check-tags.mjs          report
  *   node scripts/check-tags.mjs --json   machine-readable
  */
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import tagLabels from "../data/tagLabels.js";
+import { getPosts } from "../src/lib/content/standalone.js";
 
-const ROOT = process.cwd();
-const INDEX = path.join(ROOT, "public", "search-index.json");
 const asJson = process.argv.includes("--json");
 
-let posts;
-try {
-  // The search index now also carries pages (type: "page"); tags only exist on
-  // posts, so a page must not count as a tag-less post in the "thin" report.
-  posts = JSON.parse(readFileSync(INDEX, "utf8")).filter(
-    (doc) => doc.type !== "page"
-  );
-} catch {
-  console.error(`Cannot read ${INDEX}. Run \`yarn build\` (or \`node scripts/build-search-index.mjs\`) first.`);
-  process.exit(1);
-}
+const posts = getPosts()
+  .filter((post) => post.draft !== true)
+  .map((post) => ({
+    slug: post.slugAsParams,
+    title: post.title,
+    tags: post.tags || [],
+  }));
 
 const canonical = new Set(Object.keys(tagLabels));
 const counts = new Map();

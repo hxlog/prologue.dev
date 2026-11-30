@@ -20,6 +20,13 @@ export async function generateMetadata() {
     path: "/links",
     type: "website",
     image: defaultOgImage(siteMetadata.pages.links.heading),
+    search: {
+      type: "page",
+      frontmatter: {
+        title: siteMetadata.pages.links.title,
+        description: siteMetadata.pages.links.description,
+      },
+    },
   });
 }
 

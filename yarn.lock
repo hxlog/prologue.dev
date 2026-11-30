@@ -3929,13 +3929,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"fuse.js@npm:^7.5.0":
-  version: 7.5.0
-  resolution: "fuse.js@npm:7.5.0"
-  checksum: 10c0/1fa51a66063b9b0579921ed1d774864e5e027719d3a4fdb469e6636befa4a9f2f7da626c07da757c6e1ef8a761c7bd3a217e6ecc8e16f0276e1a0f8dd941ff77
-  languageName: node
-  linkType: hard
-
 "gemoji@npm:^8.0.0":
   version: 8.1.0
   resolution: "gemoji@npm:8.1.0"
@@ -6278,7 +6271,6 @@ __metadata:
     eslint-config-next: "npm:^16.4.5"
     eslint-config-prettier: "npm:^10.1.8"
     feed: "npm:^6.0.0"
-    fuse.js: "npm:^7.5.0"
     github-slugger: "npm:^2.0.0"
     gray-matter: "npm:^4.0.3"
     hast-util-whitespace: "npm:^3.0.0"

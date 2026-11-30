@@ -131,12 +131,23 @@ export function buildMetadata({
   keywords,
   robots = DEFAULT_ROBOTS,
   feedTypes = FEED_TYPES,
+  search,
 } = {}) {
   const url = absoluteUrl(path);
   const images = (
     Array.isArray(image) ? image : image ? [image] : [defaultOgImage(title)]
   ).map((descriptor) => resolveOgCard(descriptor, path));
   const fullTitle = absoluteTitle ? title : `${title} - ${SITE_NAME}`;
+  const other = {};
+  if (search) {
+    if (search.type) other.type = search.type;
+    if (search.published) other.published = String(search.published);
+    if (search.updated) other.updated = String(search.updated);
+    if (Array.isArray(search.tags) && search.tags.length > 0) {
+      other.tags = search.tags.join(",");
+    }
+    if (search.frontmatter) other.frontmatter = JSON.stringify(search.frontmatter);
+  }
 
   return {
     title: absoluteTitle ? { absolute: title } : title,
@@ -173,6 +184,7 @@ export function buildMetadata({
         ...(alt ? { alt } : {}),
       })),
     },
+    ...(Object.keys(other).length > 0 ? { other } : {}),
     ...(robots ? { robots } : {}),
   };
 }

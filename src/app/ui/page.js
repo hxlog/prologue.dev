@@ -34,6 +34,7 @@ export const metadata = buildMetadata({
   path: "/ui",
   type: "website",
   image: defaultOgImage(UI.heading),
+  search: { type: "page", frontmatter: { title: UI.title, description: UI.description } },
 });
 
 /* Cache Components gates (Next 16.4) — same contract as the other static pages:

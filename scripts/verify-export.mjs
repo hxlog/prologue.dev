@@ -106,8 +106,7 @@ ok(existsSync(join(OUT, "robots.txt")), "out/robots.txt missing");
   const signals = (robots.match(/^Content-Signal:/gm) || []).length;
   ok(signals === groups, "Content-Signal must be present in every User-Agent group (" + signals + "/" + groups + ")");
 }
-ok(existsSync(join(OUT, "search-index.json")), "out/search-index.json missing");
-ok(existsSync(join(OUT, "search-index-lite.json")), "out/search-index-lite.json missing");
+
 ok(existsSync(join(OUT, "version.json")), "out/version.json missing");
 ok(existsSync(join(OUT, "__markdown", "index.md")), "out/__markdown/index.md missing");
 ok(
@@ -279,7 +278,7 @@ for (const pattern of ["/rss", "/atomfeed", "/jsonfeed", "/microblog/rss"]) {
     excludes: ["max-age=600"],
   });
 }
-for (const pattern of ["/sitemap.xml", "/robots.txt", "/search-index.json", "/search-index-lite.json", "/version.json", "/sw.js", "/sw-manifest.json"]) {
+for (const pattern of ["/sitemap.xml", "/robots.txt", "/version.json", "/sw.js", "/sw-manifest.json"]) {
   expectCacheControl(pattern, { includes: ["max-age=0", "must-revalidate"] });
 }
 // The narrow llms rule must override the /*.txt RSC TTL back to revalidation.

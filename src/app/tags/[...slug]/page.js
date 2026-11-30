@@ -47,6 +47,11 @@ export async function generateMetadata(props) {
     path: `/tags/${slug}`,
     type: "website",
     image: defaultOgImage(label),
+    search: {
+      type: "tag",
+      tags: [slug],
+      frontmatter: { title: label, description, tag: slug },
+    },
   });
 }
 
