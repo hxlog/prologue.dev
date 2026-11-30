@@ -34,6 +34,7 @@ const siteMetadata = {
   language: "zh-CN",
   keywords: ["prologue", "序章", "槐序", "槐序的序章"],
   siteUrl,
+  testUrl: "https://test.prologue.dev",
   siteRepo: "prologue.dev",
   repoid: "R_kgDOHl4HGg",
   categoryid: "DIC_kwDOHl4HGs4CP_Jc",

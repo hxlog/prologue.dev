@@ -251,7 +251,7 @@ for (const securityHeader of [
 ]) {
   ok(headersOf(broad, securityHeader).length > 0, "_headers /* missing " + securityHeader);
 }
-expectCacheControl("/*", { includes: ["max-age=0", "s-maxage=31536000", "must-revalidate"] });
+expectCacheControl("/*", { includes: ["max-age=0", "must-revalidate"], excludes: ["s-maxage=31536000"] });
 
 const linkValues = headersOf(broad, "link");
 ok(linkValues.length === 1, "out/_headers /* should carry exactly one Link header (got " + linkValues.length + ")");
@@ -264,9 +264,9 @@ for (const relation of ["api-catalog", "service-desc", "service-doc", "described
   ok(linkValues[0].includes('rel="' + relation + '"'), "out/_headers /* missing rel=" + relation + " Link relation");
 }
 
-// RSC payloads: 60 s browser TTL (bounds HTML/RSC version skew), year long edge,
-// served as text/plain (the .txt files Next emits are RSC, not downloads).
-expectCacheControl("/*.txt", { includes: ["max-age=60", "s-maxage=31536000"] });
+// RSC payloads: 60 s browser TTL (bounds HTML/RSC version skew), no shared edge
+// cache, served as text/plain (the .txt files Next emits are RSC, not downloads).
+expectCacheControl("/*.txt", { includes: ["max-age=60", "s-maxage=0", "must-revalidate"] });
 ok(
   headersOf(ruleOf(rules, "/*.txt"), "content-type").some((value) => value.startsWith("text/plain")),
   "_headers /*.txt must serve Content-Type text/plain",

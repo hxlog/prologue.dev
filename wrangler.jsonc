@@ -15,7 +15,7 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [
-    { "pattern": "prologue.dev", "custom_domain": true },
+    { "pattern": "prologue.dev", "custom_domain": true, "previews_enabled": true },
     { "pattern": "www.prologue.dev", "custom_domain": true }
   ],
   "assets": {
@@ -26,6 +26,43 @@
     "run_worker_first": true
   },
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "redact_query_string": false,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true,
+      "persist": true
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true
+    },
+    "issue_detection": {
+      "enabled": true
+    }
+  },
+  "previews": {
+    "observability": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "redact_query_string": false,
+      "logs": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "invocation_logs": true,
+        "persist": true
+      },
+      "traces": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "persist": true
+      },
+      "issue_detection": {
+        "enabled": true
+      }
+    }
   }
 }

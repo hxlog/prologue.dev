@@ -31,6 +31,7 @@ const siteMetadata = {
   language: "en-US",
   keywords: ["blog", "nextjs", "markdown"],
   siteUrl,
+  testUrl: "https://test.example.com",
   siteRepo: "my-blog",
   // Giscus comments. Create the repo's Discussions, install the Giscus app,
   // then copy both IDs from https://giscus.app. Leave them as-is to disable.

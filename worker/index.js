@@ -18,6 +18,7 @@
 import siteMetadata from "../data/sitemetadata.js";
 
 const SITE = String(siteMetadata.siteUrl || "").replace(/\/+$/, "");
+const TEST_HOST = siteMetadata.testUrl ? new URL(siteMetadata.testUrl).hostname : "";
 const SITE_NAME = siteMetadata.siteName;
 const AGENT = siteMetadata.agent;
 
@@ -68,6 +69,23 @@ function markdownAssetPath(pathname) {
   return MARKDOWN_PREFIX + path + ".md";
 }
 
+/**
+ * The test preview is served from a custom-domain Preview URL. Keep it out of
+ * search results even if the Cloudflare Access application is bypassed, and do
+ * not let a preview response sit in a shared cache.
+ */
+function previewResponse(response, isPreview) {
+  if (!isPreview) return response;
+  const headers = new Headers(response.headers);
+  headers.set("x-robots-tag", "noindex, nofollow");
+  headers.set("cache-control", "no-store");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 function mergeVary(headers) {
   const current = headers.get("vary");
   if (!current) {
@@ -106,7 +124,7 @@ async function markdownResponse(request, env, url) {
   headers.set("content-type", "text/markdown; charset=utf-8");
   mergeVary(headers);
   headers.set("content-signal", CONTENT_SIGNAL);
-  headers.set("cache-control", "public, max-age=0, s-maxage=31536000, must-revalidate");
+  headers.set("cache-control", "public, max-age=0, must-revalidate");
   headers.set("x-markdown-tokens", String(Math.max(1, Math.ceil(markdown.length / 4))));
   headers.delete("content-length");
   headers.delete("content-encoding");
@@ -366,15 +384,16 @@ async function mcpEndpoint(request) {
 const worker = {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const isPreview = Boolean(TEST_HOST) && url.hostname === TEST_HOST;
 
     if (url.pathname === "/mcp") {
-      return mcpEndpoint(request);
+      return previewResponse(await mcpEndpoint(request), isPreview);
     }
     if (url.pathname === "/a2a") {
-      return a2aEndpoint(request);
+      return previewResponse(await a2aEndpoint(request), isPreview);
     }
     if (url.pathname.startsWith("/agent/")) {
-      return agentEndpoint(request, url);
+      return previewResponse(await agentEndpoint(request, url), isPreview);
     }
 
     if (
@@ -383,13 +402,15 @@ const worker = {
       prefersMarkdown(request.headers.get("accept"))
     ) {
       const markdown = await markdownResponse(request, env, url);
-      if (markdown) return markdown;
+      if (markdown) return previewResponse(markdown, isPreview);
     }
 
     const response = await env.ASSETS.fetch(request);
     const contentType = response.headers.get("content-type") || "";
-    if (contentType.toLowerCase().includes("text/html")) return htmlResponse(response);
-    return response;
+    if (contentType.toLowerCase().includes("text/html")) {
+      return previewResponse(htmlResponse(response), isPreview);
+    }
+    return previewResponse(response, isPreview);
   },
 };
 
