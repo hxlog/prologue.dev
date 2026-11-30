@@ -99,7 +99,7 @@ description: description
 
 如果要用mdx，就在`contentlayer.config.js`里按照文档里修改。
 
-搜索引擎使用`Fuse.js`，实现全文模糊搜索。
+搜索引擎使用 Cloudflare AI Search，实现 hybrid 语义检索与重排；前端通过同源 `/search` Worker 代理调用，不再下载客户端索引。
 
 SEO目前Next.js13框架已经内置Opengraph和JSON-LD，RSS和SEO的配置都是填表游戏，所以这套模板没有任何技术含量。
 

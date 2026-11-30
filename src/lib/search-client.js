@@ -49,7 +49,7 @@ function parseFrontmatter(metadata) {
   const raw = metadata?.frontmatter;
   if (typeof raw !== "string" || raw.length === 0) return {};
   try {
-    const parsed = JSON.parse(raw);
+    const parsed = JSON.parse(decodeEntities(raw));
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   } catch {
     return {};
