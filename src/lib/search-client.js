@@ -113,8 +113,53 @@ function queryTokens(query) {
  * strip YAML frontmatter, headings, links, images, emphasis and table syntax,
  * while keeping the actual code text (same contract as the old Fuse plainText).
  */
+/** Remove a balanced JSON/JSON-LD block starting at \`marker\` from text. */
+function stripBalancedJson(text, marker) {
+  let out = text;
+  let index = out.indexOf(marker);
+  while (index >= 0) {
+    const open = out[index];
+    const close = open === "{" ? "}" : "]";
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    let end = -1;
+    for (let i = index; i < out.length; i += 1) {
+      const ch = out[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') {
+        inString = true;
+      } else if (ch === open) {
+        depth += 1;
+      } else if (ch === close) {
+        depth -= 1;
+        if (depth === 0) {
+          end = i;
+          break;
+        }
+      }
+    }
+    if (end < 0) {
+      out = out.slice(0, index);
+      break;
+    }
+    out = out.slice(0, index) + " " + out.slice(end + 1);
+    index = out.indexOf(marker);
+  }
+  return out;
+}
+
+function stripJsonLd(text) {
+  return stripBalancedJson(stripBalancedJson(text, '{"@context"'), '[{"@type"');
+}
+
 function markdownToPlainText(markdown) {
-  return String(markdown || "")
+  return stripJsonLd(String(markdown || ""))
     .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "")
     // AI Search appends page structured data to the chunk. Remove fenced
     // JSON-LD blocks, keep real fenced code text.
