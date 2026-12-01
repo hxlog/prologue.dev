@@ -161,6 +161,7 @@ async function PostView({ params }) {
 
         <div className="page-enter gap-10 xl:grid xl:grid-cols-[minmax(0,1fr)_16rem]">
           <article className="prose mx-auto min-w-0 max-w-none py-8">
+            <div data-search-content>
             <header className="not-prose">
               <div className="flex flex-wrap items-center gap-2 text-sm text-faint">
                 <time dateTime={post.publishDate}>
@@ -224,6 +225,7 @@ async function PostView({ params }) {
                 最后更新于 {formatDate(post.lastmod)}
               </p>
             ) : null}
+            </div>
 
             <div className="not-prose mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6 text-sm text-faint">
               <Link

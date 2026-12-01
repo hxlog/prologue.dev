@@ -13,7 +13,7 @@ import { formatDate, readingTimeLabel } from "./date.js";
 
 export const MIN_QUERY = 2;
 export const RESULT_LIMIT = 12;
-export const MAX_CHUNKS = 30;
+export const MAX_CHUNKS = 15;
 export const SNIPPET_LENGTH = 152;
 
 const QUERY_MAX_LENGTH = 80;
@@ -108,8 +108,30 @@ function queryTokens(query) {
   return [...new Set(String(query || "").toLowerCase().split(/\s+/).filter((token) => token.length >= 2))];
 }
 
+/**
+ * AI Search returns Markdown chunks. Render only plain text in the dialog:
+ * strip YAML frontmatter, headings, links, images, emphasis and table syntax,
+ * while keeping the actual code text (same contract as the old Fuse plainText).
+ */
+function markdownToPlainText(markdown) {
+  return String(markdown || "")
+    .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "")
+    .replace(/^\x60\x60\x60[^\n]*\n?/gm, "")
+    .replace(/^~~~[^\n]*\n?/gm, "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^>\s?/gm, "")
+    .replace(/[*_~\x60]/g, "")
+    .replace(/\|/g, " ")
+    .replace(/&[a-zA-Z#0-9]+;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function buildSnippet(text, query) {
-  const cleaned = normaliseSpace(stripHtml(text));
+  const cleaned = normaliseSpace(decodeEntities(markdownToPlainText(text)));
   if (!cleaned) return [];
   const tokens = queryTokens(query);
   let first = -1;
@@ -136,7 +158,7 @@ function resultFromChunk(chunk, query) {
   const metadata = item.metadata || {};
   const frontmatter = parseFrontmatter(metadata);
   const href = hrefFromKey(item.key);
-  if (!href) return null;
+  if (!href || href === "/") return null;
   const type = typeFromResult(metadata, frontmatter, href);
   const title = stripSiteSuffix(metadata.title || frontmatter.title || href);
   const published = frontmatter.publishDate || metadata.published || "";
@@ -200,7 +222,8 @@ export async function searchSite(rawQuery, { signal } = {}) {
           match_threshold: 0.2,
           keyword_match_mode: "or",
         },
-        reranking: { enabled: true, model: "@cf/baai/bge-reranker-base" },
+        query_rewrite: { enabled: false },
+        reranking: { enabled: false },
         cache: { enabled: true, cache_threshold: "close_enough" },
       },
     }),

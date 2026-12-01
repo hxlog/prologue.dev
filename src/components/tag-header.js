@@ -50,6 +50,12 @@ export default function TagHeader({ tagCounts = {} }) {
       <p className="mt-2 text-sm text-muted">
         「{label}」下共有 {count} 篇文章
       </p>
+      {/* AI Search indexes only this header for tag pages. The slug is the
+          searchable English alias (e.g. Philosophy for 哲学); keeping it in
+          the header content is what makes both names match the same tag. */}
+      <span className="sr-only" aria-hidden="true">
+        {slug} {label}
+      </span>
       {pending ? (
         <div
           className="tag-header-skeleton"
