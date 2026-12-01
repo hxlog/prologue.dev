@@ -274,6 +274,33 @@ export function resetSearchCache() {
   RESULT_CACHE.clear();
 }
 
+/**
+ * Warm the remote AI Search service once per session, without showing results.
+ * AI Search has a cold-start penalty; the dialog calls this on open so the first
+ * real query starts against a warm backend. Kept to one tiny query per session.
+ */
+export async function warmSearch() {
+  if (!isSearchConfigured()) return;
+  try {
+    await fetch(SEARCH_ENDPOINT, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "关于" }],
+        ai_search_options: {
+          retrieval: { retrieval_type: "hybrid", max_num_results: 1, match_threshold: 0.2, keyword_match_mode: "or" },
+          query_rewrite: { enabled: false },
+          reranking: { enabled: false },
+          cache: { enabled: false },
+        },
+      }),
+      credentials: "omit",
+    });
+  } catch {
+    // Warm-up is best effort; a real query still reports errors.
+  }
+}
+
 export async function searchSite(rawQuery, { signal } = {}) {
   const q = String(rawQuery || "").trim().slice(0, QUERY_MAX_LENGTH);
   if (q.length < MIN_QUERY) return { q, results: [], took: 0 };

@@ -17,6 +17,7 @@ import {
   resetSearchCache,
   searchSite,
   sortResults,
+  warmSearch,
 } from "../lib/search-client";
 
 /**
@@ -49,6 +50,18 @@ export default function SearchDialogPanel({ open, onClose }) {
 
   const inputRef = useRef(null);
   const listRef = useRef(null);
+
+  /* Hide the remote service cold start before the reader types. Once per tab. */
+  useEffect(() => {
+    if (!open) return;
+    try {
+      if (sessionStorage.getItem("search-warmed")) return;
+      sessionStorage.setItem("search-warmed", "1");
+    } catch {
+      // private mode / storage disabled: warming is still harmless
+    }
+    warmSearch();
+  }, [open]);
 
   const reset = useCallback(() => {
     requestRef.current?.abort();
