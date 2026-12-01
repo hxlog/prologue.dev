@@ -116,6 +116,11 @@ function queryTokens(query) {
 function markdownToPlainText(markdown) {
   return String(markdown || "")
     .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "")
+    // AI Search appends page structured data to the chunk. Remove fenced
+    // JSON-LD blocks, keep real fenced code text.
+    .replace(/\x60\x60\x60[^\n]*\r?\n([\s\S]*?)\x60\x60\x60/g, (_, code) =>
+      /"@context"\s*:/.test(code) ? " " : code,
+    )
     .replace(/^\x60\x60\x60[^\n]*\n?/gm, "")
     .replace(/^~~~[^\n]*\n?/gm, "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")

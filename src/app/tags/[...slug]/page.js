@@ -100,9 +100,11 @@ async function TagArchive({ params }) {
           title: label,
           description: `标签「${label}」下的所有文章`,
           url,
-          items: sorted
-            .filter((post) => post.draft !== true)
-            .map((post) => ({ name: post.title, path: post.slug })),
+          // Do not emit the article ItemList here. AI Search appends the page's
+          // structured data to every crawled chunk, and a tag page must be
+          // searchable as a tag (label/description/slug), not as a second index
+          // of every article filed under it. The visible card grid still
+          // provides the archive; SEO keeps the CollectionPage entity.
         })}
       />
       <JsonLd
