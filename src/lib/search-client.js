@@ -13,7 +13,7 @@ import { formatDate, readingTimeLabel } from "./date.js";
 
 export const MIN_QUERY = 2;
 export const RESULT_LIMIT = 12;
-export const MAX_CHUNKS = 15;
+export const MAX_CHUNKS = 30;
 export const SNIPPET_LENGTH = 152;
 
 const QUERY_MAX_LENGTH = 80;
@@ -217,20 +217,31 @@ function resultFromChunk(chunk, query) {
   const updatedMs = dateValue(updated) || dateMs;
   const read = readingTimeLabel(frontmatter.readingTime);
   const snippetSource = chunk?.text || metadata.description || frontmatter.description || "";
+  const snippet = buildSnippet(snippetSource, query);
+  // Some AI Search pages produce a metadata/JSON-LD-only chunk that outranks
+  // the body chunk. Never show an empty result row when a description exists.
+  const description = normaliseSpace(frontmatter.description || metadata.description || "");
+  if (!snippet.length && description) {
+    snippet.push({ text: description, hit: false });
+  }
 
   return {
     type,
     href,
     title: normaliseSpace(title),
-    description: normaliseSpace(frontmatter.description || metadata.description || ""),
+    description,
     date: dateMs ? formatDate(dateMs) : "",
     dateValue: dateMs,
     updatedValue: updatedMs,
     read,
     tags: tagsFrom(metadata, frontmatter),
     score: scoreOf(chunk),
-    snippet: buildSnippet(snippetSource, query),
+    snippet,
   };
+}
+
+function snippetLength(result) {
+  return result.snippet.reduce((total, part) => total + part.text.length, 0);
 }
 
 function dedupeByPage(results) {
@@ -238,7 +249,19 @@ function dedupeByPage(results) {
   for (const result of results) {
     if (!result) continue;
     const existing = byHref.get(result.href);
-    if (!existing || result.score > existing.score) byHref.set(result.href, result);
+    if (!existing) {
+      byHref.set(result.href, result);
+      continue;
+    }
+    // AI Search can return a metadata/JSON-LD-only chunk for the same page.
+    // Prefer a chunk that still has readable body text, then score.
+    const resultHasText = snippetLength(result) > 0;
+    const existingHasText = snippetLength(existing) > 0;
+    if (resultHasText !== existingHasText) {
+      if (resultHasText) byHref.set(result.href, result);
+      continue;
+    }
+    if (result.score > existing.score) byHref.set(result.href, result);
   }
   return [...byHref.values()];
 }
