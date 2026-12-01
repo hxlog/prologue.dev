@@ -111,7 +111,6 @@ async function PageBody({ params }) {
         ])}
       />
       <article className="prose mx-auto max-w-none py-8 sm:max-w-3xl">
-      <div data-search-content>
       <h1 className="text-h1 font-semibold leading-tight tracking-tight text-foreground">
         {page.title}
       </h1>
@@ -138,7 +137,8 @@ async function PageBody({ params }) {
           />
         </div>
       ) : null}
-      <OptimizedHTMLRenderer htmlContent={page.html} />
+      <div data-search-content>
+        <OptimizedHTMLRenderer htmlContent={page.html} />
       </div>
       {/* Opt-in via `portfolio: true` in the page frontmatter — the starter
           template ships this page without the flag. */}

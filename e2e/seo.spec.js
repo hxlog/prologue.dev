@@ -69,8 +69,8 @@ test.describe("SEO output", () => {
     expect(person?.sameAs).toContain("https://www.zhihu.com/people/xingyu7");
   });
 
-  test("collection pages expose ItemList JSON-LD", async ({ request }) => {
-    for (const path of ["/blog", "/tags/Economics", "/microblog", "/links"]) {
+  test("collection pages expose ItemList JSON-LD except tag pages", async ({ request }) => {
+    for (const path of ["/blog", "/microblog", "/links"]) {
       const response = await request.get(path);
       expect(response.status(), path).toBe(200);
       const page = firstJsonLd(await response.text(), "CollectionPage");
@@ -78,6 +78,15 @@ test.describe("SEO output", () => {
       expect(page.mainEntity?.["@type"], path).toBe("ItemList");
       expect(page.mainEntity?.numberOfItems, path).toBeGreaterThan(0);
     }
+
+    // Tag pages intentionally omit the article ItemList: AI Search appends
+    // every page's JSON-LD to its index chunk, and a tag must be searchable as
+    // a tag, not as a second copy of the articles filed under it.
+    const response = await request.get("/tags/Economics");
+    expect(response.status()).toBe(200);
+    const tagPage = firstJsonLd(await response.text(), "CollectionPage");
+    expect(tagPage).toBeTruthy();
+    expect(tagPage.mainEntity).toBeUndefined();
   });
 
   test("robots and feed discovery stay valid", async ({ request }) => {
