@@ -1,5 +1,6 @@
 const siteName = "Prologue";
-const siteUrl = "https://prologue-blog-demo.prologue.dev/";
+// No trailing slash: sitemap.js and robots.txt concatenate this value directly.
+const siteUrl = "https://prologue-blog-demo.prologue.dev";
 const siteHost = new URL(siteUrl).hostname;
 
 /** Shared agent metadata; derived names keep site identity out of worker/code. */
@@ -34,7 +35,9 @@ const siteMetadata = {
   testUrl: "https://test.example.com",
   // Empty disables browser search until the template owner creates an AI Search instance.
   searchEndpoint: "",
-  searchBackend: "",
+  // Same-origin is always accepted; add hostnames here only if a browser posts
+  // to /search from a different origin than the page it is on.
+  searchOrigins: [],
   siteRepo: "my-blog",
   // Giscus comments. Create the repo's Discussions, install the Giscus app,
   // then copy both IDs from https://giscus.app. Leave them as-is to disable.
@@ -46,6 +49,9 @@ const siteMetadata = {
   email: "hello@example.com",
   github: "your-github-id",
   zhihu: "",
+  // Consumed by the RSS/email modal's subscription list. Empty hides the row's
+  // URL; keep the key so the named export below stays defined.
+  wechatofficialaccount: "",
   copyright: "CC BY-NC-SA 4.0",
   copyrightUrl: "https://creativecommons.org/licenses/by-nc-sa/4.0/",
   hosting: { label: "Vercel", href: "https://vercel.com/" },

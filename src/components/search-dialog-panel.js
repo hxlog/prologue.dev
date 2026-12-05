@@ -164,20 +164,25 @@ export default function SearchDialogPanel({ open, onClose }) {
     [close, router]
   );
 
+  /* The keyboard cursor indexes the rendered order, which is the grouped list
+     below, not the raw relevance array `results`. `sortResults` reorders it
+     (date mode) and the groups re-bucket it (article -> page -> tag), so
+     `results[active]` would open a different row than the highlighted one. */
+  const sorted = sortResults(results, sortMode);
+
   const onInputKeyDown = (event) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setActive((current) => Math.min(current + 1, results.length - 1));
+      setActive((current) => Math.min(current + 1, Math.max(0, sorted.length - 1)));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setActive((current) => Math.max(current - 1, 0));
     } else if (event.key === "Enter") {
       event.preventDefault();
-      go(results[active]);
+      go(sorted[active]);
     }
   };
 
-  const sorted = sortResults(results, sortMode);
   const posts = sorted.filter((result) => result.type === "post");
   const pages = sorted.filter((result) => result.type === "page");
   const tagPages = sorted.filter((result) => result.type === "tag");

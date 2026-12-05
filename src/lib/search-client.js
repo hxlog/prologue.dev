@@ -19,26 +19,49 @@ export const SNIPPET_LENGTH = 152;
 const QUERY_MAX_LENGTH = 80;
 const SEARCH_ENDPOINT = String(siteMetadata.searchEndpoint || "").trim();
 const SITE_NAME = String(siteMetadata.siteName || "");
+// Bounded so a long-lived tab (or a reader who keeps reopening the dialog)
+// cannot grow it without limit. Insertion order is Map order, so the oldest key
+// is the first one.
+const RESULT_CACHE_LIMIT = 50;
 const RESULT_CACHE = new Map();
+
+function cacheResult(query, data) {
+  RESULT_CACHE.set(query, data);
+  while (RESULT_CACHE.size > RESULT_CACHE_LIMIT) {
+    RESULT_CACHE.delete(RESULT_CACHE.keys().next().value);
+  }
+}
 
 function escapeRegExp(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/**
+ * Decode one level of HTML entities, in the only order that is idempotent for
+ * the double-escaped values AI Search stores (`&amp;quot;` must become
+ * `&quot;`, not `"`). `&amp;` therefore goes LAST, and an out-of-range
+ * numeric entity falls back to its literal text instead of throwing
+ * `RangeError` out of the search pipeline.
+ */
 function decodeEntities(value) {
+  const codePoint = (raw, radix) => {
+    const code = Number.parseInt(raw, radix);
+    if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return null;
+    try {
+      return String.fromCodePoint(code);
+    } catch {
+      return null;
+    }
+  };
   return String(value || "")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&#x([0-9a-f]+);/gi, (match, hex) => codePoint(hex, 16) ?? match)
+    .replace(/&#(\d+);/g, (match, dec) => codePoint(dec, 10) ?? match)
     .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
-}
-
-function stripHtml(value) {
-  return decodeEntities(String(value || "").replace(/<[^>]*>/g, " "));
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&");
 }
 
 function normaliseSpace(value) {
@@ -306,7 +329,8 @@ export async function searchSite(rawQuery, { signal } = {}) {
   if (q.length < MIN_QUERY) return { q, results: [], took: 0 };
   if (!isSearchConfigured()) throw new Error("AI Search endpoint is not configured");
 
-  const cached = RESULT_CACHE.get(q);
+  const cacheKey = q.toLowerCase();
+  const cached = RESULT_CACHE.get(cacheKey);
   if (cached) return cached;
 
   const started = performance.now();
@@ -342,7 +366,7 @@ export async function searchSite(rawQuery, { signal } = {}) {
     .sort(compareRelevance)
     .slice(0, RESULT_LIMIT);
   const data = { q, results, took: Math.round(performance.now() - started) };
-  RESULT_CACHE.set(q, data);
+  cacheResult(cacheKey, data);
   return data;
 }
 

@@ -37,8 +37,14 @@ const siteMetadata = {
   testUrl: "https://test.prologue.dev",
   // Search UI talks to the same-origin Worker proxy.
   searchEndpoint: "/search",
-  // AI Search public endpoint consumed only by the Worker; never sent to the browser.
-  searchBackend: "https://e40fe21c-40ae-4653-b86d-18d223f2d2c8.search.ai.cloudflare.com/search",
+  // Extra browser origins the /search proxy accepts besides same-origin. Public
+  // by nature (they are the site's own hostnames); the backend URL is not.
+  searchOrigins: [
+    "https://prologue.dev",
+    "https://www.prologue.dev",
+    "https://test.prologue.dev",
+    "https://demo.prologue.dev",
+  ],
   siteRepo: "prologue.dev",
   repoid: "R_kgDOHl4HGg",
   categoryid: "DIC_kwDOHl4HGs4CP_Jc",

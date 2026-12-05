@@ -177,6 +177,12 @@ function buildHeaders(sharedStylesheets) {
   }
   lines.push(
     "",
+    "# The homepage's 60 s browser TTL is set in worker/index.js, not here: a",
+    "# '/' rule is merged with '/*' as 'max-age=60, must-revalidate, max-age=0,",
+    "# must-revalidate' instead of replacing it (Workers Assets joins matching",
+    "# rules), which is an invalid duplicated directive. The Worker owns HTML",
+    "# cache headers anyway, because it already rebuilds every HTML response.",
+    "",
     "# Next RSC payloads and other plain-text payloads (Next emits *.txt). A 60 s",
     "# browser TTL bounds HTML/RSC version skew; s-maxage=0 keeps the edge from",
     "# holding a deployment-specific payload after a new build.",

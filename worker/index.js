@@ -16,6 +16,7 @@
  *   assets.binding = "ASSETS", assets.run_worker_first = true.
  */
 import siteMetadata from "../data/sitemetadata.js";
+import workerConfig from "../data/worker-config.js";
 
 const SITE = String(siteMetadata.siteUrl || "").replace(/\/+$/, "");
 const TEST_HOST = siteMetadata.testUrl ? new URL(siteMetadata.testUrl).hostname : "";
@@ -24,17 +25,22 @@ const AGENT = siteMetadata.agent;
 
 const CONTENT_SIGNAL = "search=yes, ai-input=yes, ai-train=no";
 const MARKDOWN_PREFIX = "/__markdown";
+/** Bounds the POST body a client may push through the /search proxy. */
+const MAX_SEARCH_BODY_BYTES = 64 * 1024;
+/** AI Search answers in ~1-8 s; beyond this the user has already given up. */
+const SEARCH_TIMEOUT_MS = 15_000;
 
 // Cloudflare AI Search public endpoint (search-only). The Worker proxy keeps
-// /search same-origin and lets the site enforce its allowed browser hosts
-// without exposing AI Search CORS configuration to the client. The endpoint is
-// site metadata, not a template constant: template clones leave it empty.
-const AI_SEARCH_SEARCH_URL = String(siteMetadata.searchBackend || "").trim();
+// /search same-origin so the endpoint never reaches the browser bundle: it is
+// imported from data/worker-config.js, which nothing under src/ may import.
+const AI_SEARCH_SEARCH_URL = String(workerConfig.searchBackend || "").trim();
+
+// Same-origin is the default rule (see searchProxy): a browser always posts to
+// its own host, so a template clone works without editing this Worker. The set
+// below only adds the aliases that legitimately differ from the request host
+// (www + the preview/demo custom domains) plus local development.
 const SEARCH_ORIGINS = new Set([
-  "https://prologue.dev",
-  "https://www.prologue.dev",
-  "https://test.prologue.dev",
-  "https://demo.prologue.dev",
+  ...(siteMetadata.searchOrigins || []),
   "http://localhost:3000",
   "http://localhost:3108",
 ]);
@@ -110,10 +116,29 @@ function mergeVary(headers) {
   if (!values.includes("accept")) headers.set("vary", current + ", Accept");
 }
 
-function htmlResponse(response) {
+/**
+ * The homepage is the one HTML route that carries a browser TTL.
+ *
+ * Cloudflare rewrites HTML at the edge (WebMCP bridge + Precursor challenge
+ * injection), and a rewritten body no longer matches the asset hash, so the
+ * edge drops the asset `ETag`. Without a validator every navigation re-downloads
+ * the whole document; a 60 s `max-age` removes the request entirely for the
+ * re-entry case, the only one where a stale copy is acceptable (an open tab is
+ * still bounded by version.json + VersionGuard). Every other HTML route keeps
+ * the asset default of `max-age=0, must-revalidate` because it is a per-route
+ * entry point.
+ *
+ * This lives here rather than in out/_headers: Workers Assets merges a "/" rule
+ * with "/*" as "max-age=60, must-revalidate, max-age=0, must-revalidate", which
+ * is a duplicated (invalid) directive.
+ */
+const HOME_CACHE_CONTROL = "public, max-age=60, must-revalidate";
+
+function htmlResponse(url, response) {
   const headers = new Headers(response.headers);
   mergeVary(headers);
   headers.set("content-signal", CONTENT_SIGNAL);
+  if (url.pathname === "/") headers.set("cache-control", HOME_CACHE_CONTROL);
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -121,17 +146,41 @@ function htmlResponse(response) {
   });
 }
 
+/**
+ * Rough token count for the `x-markdown-tokens` hint.
+ *
+ * A flat "length / 4" is the English heuristic and undercounts CJK by ~3-4x
+ * (most tokenizers spend one token per Han character). Count CJK codepoints as
+ * one token each and apply the 4-chars-per-token rule to the rest, so an agent
+ * budgeting context does not overflow on a Chinese article.
+ */
+const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/g;
+
+function estimateTokens(text) {
+  const cjk = (text.match(CJK) || []).length;
+  return Math.max(1, cjk + Math.ceil((text.length - cjk) / 4));
+}
+
 async function markdownResponse(request, env, url) {
   const assetPath = markdownAssetPath(url.pathname);
   if (!assetPath) return null;
 
   const assetUrl = new URL(assetPath, url.origin);
+  // Copy only representation-negotiation headers. Forwarding Range/If-None-Match
+  // would let ASSETS answer 206/304, and the caller below always emits 200 with
+  // a full markdown body — a 206 would ship a truncated document as 200.
+  const assetHeaders = new Headers();
+  for (const name of ["accept", "accept-encoding", "accept-language"]) {
+    const value = request.headers.get(name);
+    if (value) assetHeaders.set(name, value);
+  }
   const assetRequest = new Request(assetUrl.toString(), {
     method: "GET",
-    headers: request.headers,
+    headers: assetHeaders,
   });
   const asset = await env.ASSETS.fetch(assetRequest);
-  if (!asset.ok) return null;
+  // 200 only: 206 would be a partial body, 304 has no body at all.
+  if (asset.status !== 200) return null;
 
   const markdown = await asset.text();
   const headers = new Headers(asset.headers);
@@ -139,7 +188,7 @@ async function markdownResponse(request, env, url) {
   mergeVary(headers);
   headers.set("content-signal", CONTENT_SIGNAL);
   headers.set("cache-control", "public, max-age=0, must-revalidate");
-  headers.set("x-markdown-tokens", String(Math.max(1, Math.ceil(markdown.length / 4))));
+  headers.set("x-markdown-tokens", String(estimateTokens(markdown)));
   headers.delete("content-length");
   headers.delete("content-encoding");
   headers.delete("content-range");
@@ -159,9 +208,12 @@ async function markdownResponse(request, env, url) {
  * existing dialog result contract, so no AI Search response is exposed raw to
  * the DOM.
  */
-async function searchProxy(request) {
+async function searchProxy(request, url) {
   const origin = request.headers.get("origin") || "";
-  const allowed = origin ? SEARCH_ORIGINS.has(origin) : true;
+  // Same-origin is the rule that makes this portable: a browser always posts to
+  // the page's own host, so a template clone needs no Worker edit. SEARCH_ORIGINS
+  // only adds aliases whose host differs from the request (www, preview, demo).
+  const allowed = !origin || origin === url.origin || SEARCH_ORIGINS.has(origin);
   if (request.method === "OPTIONS") {
     return new Response(null, {
       status: allowed ? 204 : 403,
@@ -193,17 +245,51 @@ async function searchProxy(request) {
       headers: { "content-type": "application/json; charset=utf-8" },
     });
   }
-  const response = await fetch(AI_SEARCH_SEARCH_URL, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: await request.text(),
-  });
-  const body = await response.text();
-  return new Response(body, {
-    status: response.status,
+  // Only JSON bodies of a bounded size are forwarded: without this the proxy is
+  // an open relay for arbitrary payloads to the AI Search endpoint.
+  const contentType = (request.headers.get("content-type") || "").toLowerCase();
+  if (!contentType.includes("application/json")) {
+    return jsonResponse(415, { success: false, errors: [{ message: "content-type must be application/json" }] }, origin);
+  }
+  const payload = await request.text();
+  if (payload.length > MAX_SEARCH_BODY_BYTES) {
+    return jsonResponse(413, { success: false, errors: [{ message: "request body too large" }] }, origin);
+  }
+
+  // Upstream failures must stay inside the client's { success, errors } contract:
+  // an uncaught rejection here is a Workers 5xx HTML error page, not JSON.
+  try {
+    const response = await fetch(AI_SEARCH_SEARCH_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: payload,
+      signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
+    });
+    const body = await response.text();
+    return new Response(body, {
+      status: response.status,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        vary: "Origin",
+        ...(origin ? { "access-control-allow-origin": origin } : {}),
+      },
+    });
+  } catch {
+    return jsonResponse(502, { success: false, errors: [{ message: "search backend unavailable" }] }, origin);
+  }
+}
+
+/** JSON response with the security baseline that _headers cannot reach. */
+function jsonResponse(status, body, origin) {
+  return new Response(JSON.stringify(body), {
+    status,
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "strict-origin-when-cross-origin",
       vary: "Origin",
       ...(origin ? { "access-control-allow-origin": origin } : {}),
     },
@@ -459,7 +545,7 @@ const worker = {
     const isPreview = Boolean(TEST_HOST) && url.hostname === TEST_HOST;
 
     if (url.pathname === "/search") {
-      return searchProxy(request);
+      return previewResponse(await searchProxy(request, url), isPreview);
     }
     if (url.pathname === "/mcp") {
       return previewResponse(await mcpEndpoint(request), isPreview);
@@ -481,9 +567,23 @@ const worker = {
     }
 
     const response = await env.ASSETS.fetch(request);
+
+    // A 404 must never be cached. _headers matches on the request path, so a
+    // missing file below /_next/static/* or /static/* would otherwise inherit
+    // "immutable" / 7d and pin the miss in the browser cache.
+    if (response.status === 404) {
+      const headers = new Headers(response.headers);
+      headers.set("cache-control", "no-store");
+      headers.set("x-content-type-options", "nosniff");
+      return previewResponse(
+        new Response(response.body, { status: 404, statusText: response.statusText, headers }),
+        isPreview,
+      );
+    }
+
     const contentType = response.headers.get("content-type") || "";
     if (contentType.toLowerCase().includes("text/html")) {
-      return previewResponse(htmlResponse(response), isPreview);
+      return previewResponse(htmlResponse(url, response), isPreview);
     }
     return previewResponse(response, isPreview);
   },

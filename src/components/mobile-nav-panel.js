@@ -88,7 +88,7 @@ export default function MobileNavPanel({ open, onClose }) {
         <Link
           key={link.title}
           href={link.href}
-          prefetch={link.href === "/about" ? true : "auto"}
+          prefetch="auto"
           role="menuitem"
           ref={(element) => {
             itemRefs.current[index] = element;
