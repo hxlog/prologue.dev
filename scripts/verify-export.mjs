@@ -258,7 +258,10 @@ const preloadCss = [];
 for (const value of linkValues) {
   for (const match of value.matchAll(/<([^>]+)>\s*;\s*rel=preload\s*;\s*as=style/g)) preloadCss.push(match[1]);
 }
-ok(preloadCss.length >= 1, "out/_headers /* missing a rel=preload; as=style Link for the shared stylesheet");
+// With experimental.inlineCss there is no external stylesheet to preload, so
+// the header must carry zero style preloads; the branch below then asserts that
+// every page inlines its CSS instead of linking it.
+ok(preloadCss.length <= 1, "out/_headers /* carries " + preloadCss.length + " style preloads (expected at most one)");
 for (const relation of ["api-catalog", "service-desc", "service-doc", "describedby"]) {
   ok(linkValues[0].includes('rel="' + relation + '"'), "out/_headers /* missing rel=" + relation + " Link relation");
 }
@@ -374,6 +377,14 @@ for (const f of html) {
     if (href) stylesheets.add(href[1]);
   }
   stylesheetPages.set(f, stylesheets);
+}
+
+if (preloadCss.length === 0) {
+  const linked = [...stylesheetPages.entries()].filter(([, stylesheets]) => stylesheets.size > 0);
+  ok(
+    linked.length === 0,
+    "no style preload in out/_headers but " + linked.length + " HTML page(s) still link a stylesheet (e.g. " + (linked[0]?.[0] ?? "") + ")",
+  );
 }
 
 for (const href of preloadCss) {

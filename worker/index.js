@@ -117,28 +117,19 @@ function mergeVary(headers) {
 }
 
 /**
- * The homepage is the one HTML route that carries a browser TTL.
+ * HTML is rebuilt only to add the negotiation headers; its cache policy is the
+ * asset default from out/_headers (`public, max-age=0, must-revalidate`).
  *
- * Cloudflare rewrites HTML at the edge (WebMCP bridge + Precursor challenge
- * injection), and a rewritten body no longer matches the asset hash, so the
- * edge drops the asset `ETag`. Without a validator every navigation re-downloads
- * the whole document; a 60 s `max-age` removes the request entirely for the
- * re-entry case, the only one where a stale copy is acceptable (an open tab is
- * still bounded by version.json + VersionGuard). Every other HTML route keeps
- * the asset default of `max-age=0, must-revalidate` because it is a per-route
- * entry point.
- *
- * This lives here rather than in out/_headers: Workers Assets merges a "/" rule
- * with "/*" as "max-age=60, must-revalidate, max-age=0, must-revalidate", which
- * is a duplicated (invalid) directive.
+ * A per-route browser TTL was tried here and reverted: Chrome kept re-fetching
+ * the full document on every navigation even though the response advertised
+ * `max-age=60` (5 native navigations, transferSize ~25.8 KB each; the same
+ * headers served from a local server did hit the cache). With no measured
+ * benefit it only added a stale-HTML window, so the policy stays uniform.
  */
-const HOME_CACHE_CONTROL = "public, max-age=60, must-revalidate";
-
-function htmlResponse(url, response) {
+function htmlResponse(response) {
   const headers = new Headers(response.headers);
   mergeVary(headers);
   headers.set("content-signal", CONTENT_SIGNAL);
-  if (url.pathname === "/") headers.set("cache-control", HOME_CACHE_CONTROL);
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -583,7 +574,7 @@ const worker = {
 
     const contentType = response.headers.get("content-type") || "";
     if (contentType.toLowerCase().includes("text/html")) {
-      return previewResponse(htmlResponse(url, response), isPreview);
+      return previewResponse(htmlResponse(response), isPreview);
     }
     return previewResponse(response, isPreview);
   },

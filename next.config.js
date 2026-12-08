@@ -22,6 +22,17 @@ const nextConfig = {
   // scrollback/cache behaviour stays at the default.
   experimental: {
     staleTimes: { static: 60 },
+    // Next 16 documents inlineCss as removing the CSS request waterfall for
+    // first visits on high-latency links, at the cost of writing the styles into
+    // the HTML (and the RSC payload) again. Paired A/B on the exported site with
+    // production-like Brotli + Slow 4G + 4x CPU, n=12/arm: FCP and LCP both
+    // 1680 ms -> 944 ms (delta -736, 95% CI [-1200, -516]); HTML grew 17 KB but
+    // the bytes before first paint dropped 23.6 KB because the 16 KB stylesheet
+    // is no longer fetched separately. The documented downside (returning
+    // visitors cannot reuse a cached stylesheet) is accepted because HTML
+    // revalidates on every navigation anyway. This is why out/_headers no longer
+    // preloads a stylesheet: no exported page links one.
+    inlineCss: true,
     ...(process.env.EXPOSE_TESTING_API === "1"
       ? { exposeTestingApiInProductionBuild: true }
       : {}),
