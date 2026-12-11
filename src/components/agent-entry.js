@@ -1,9 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import AgentMark from "./agent-mark";
 import { scheduleIdlePreload } from "../lib/idle-preload";
+import PanelShell from "./loading/panel-shell";
+import { useLazyPanel } from "../lib/use-lazy-panel";
 
 let panelPromise = null;
 function loadPanel() {
@@ -24,8 +26,7 @@ const Panel = dynamic(loadPanel, { ssr: false });
  * retired on close, so the navbar shell does not ship it on every route.
  */
 export default function AgentEntry({ code }) {
-  const [open, setOpen] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const { open, loaded, failed, request, retry, close } = useLazyPanel(loadPanel);
 
   const preload = useCallback(() => {
     loadPanel().catch(() => {});
@@ -35,11 +36,8 @@ export default function AgentEntry({ code }) {
 
   const openPanel = useCallback(() => {
     preload();
-    setOpen(true);
-    loadPanel()
-      .then(() => setLoaded(true))
-      .catch(() => setOpen(false));
-  }, [preload]);
+    request();
+  }, [preload, request]);
 
   return (
     <>
@@ -56,7 +54,15 @@ export default function AgentEntry({ code }) {
         <AgentMark variant="node" />
       </button>
 
-      {loaded ? <Panel open={open} onClose={() => setOpen(false)} code={code} /> : null}
+      {open && !loaded ? (
+        <PanelShell
+          title="正在打开 Agent 接入"
+          error={failed ? "Agent 面板加载失败" : null}
+          onClose={close}
+          onRetry={retry}
+        />
+      ) : null}
+      {loaded ? <Panel open={open} onClose={close} code={code} /> : null}
     </>
   );
 }

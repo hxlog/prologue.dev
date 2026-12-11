@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@config '../../tailwind.config.cjs';
+@plugin "@tailwindcss/typography";
 
 /* ---------------------------------------------------------------------------
  * Design tokens
@@ -120,12 +120,93 @@
   --duration-slow: 480ms;
 }
 
-/* Light palette — cool paper, one step lighter than v2 ("ice lavender"). */
-/* Colour tokens are generated from data/theme.js (the one editable palette). */
-@import "./theme.generated.css";
-
 :root {
+  --background: #f7f8fc;
+  --foreground: #2f3446;
+  --surface: #ffffff;
+  --surface-2: #f1f3fa;
+  --surface-3: #e5e8f3;
+  --muted: #5d6579;
+  --faint: #646c7e;
+  --border: rgba(47, 52, 70, 0.08);
+  --border-strong: rgba(47, 52, 70, 0.16);
+  --shadow-tint: rgba(47, 52, 70, 0.1);
+  --accent: #5a5fb8;
+  --accent-strong: #5c61c0;
+  --accent-soft: rgba(201, 205, 245, 0.2);
+  --accent-pastel: #c9cdf5;
+  --on-accent: #ffffff;
+  --secondary: #b85680;
+  --secondary-strong: #ab4a71;
+  --secondary-soft: rgba(247, 212, 230, 0.22);
+  --secondary-pastel: #f7d4e6;
+  --sky: #b4e0ec;
+  --sky-soft: #e6f4fb;
+  --glow-sky: 84 208 238;
+  --glow-lav: 170 160 252;
+  --glow-pink: 252 156 200;
+  --glow-ring-a: 0.6;
+  --glow-hairline-a: 0.16;
+  --glow-glow-a: 0.24;
+  --glow-glow-2-a: 0.12;
+  --glow-shadow: 0 18px 38px -20px rgb(170 160 252 / 0.4),
+    0 2px 12px -6px rgb(84 208 238 / 0.25),
+    inset 0 0 0 1px rgb(170 160 252 / 0.16);
+  --chip-wash-a: 0.06;
+  --chip-ring-a: 0.9;
+  --chip-hairline-a: 0.12;
+  --card-lift: 3%;
+  --gradient-brand: linear-gradient(120deg, #c9cdf5, #e6f4fb 46%, #f7d4e6);
+  --gradient-brand-text: linear-gradient(120deg, var(--accent-strong), var(--secondary-strong));
   --nav-height: 3.5rem;
+  --skeleton-tone: color-mix(in oklab, var(--foreground) 10%, var(--surface));
+  --skeleton-highlight: color-mix(in oklab, var(--foreground) 4%, var(--surface));
+  --loading-sweep: 1.6s;
+  --loading-delay: 140ms;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #14161d;
+  --foreground: #eef0f7;
+  --surface: #1c1f28;
+  --surface-2: #242832;
+  --surface-3: #2f3441;
+  --muted: #b3b8c6;
+  --faint: #979db0;
+  --border: rgba(238, 240, 247, 0.09);
+  --border-strong: rgba(238, 240, 247, 0.14);
+  --shadow-tint: rgba(0, 0, 0, 0.5);
+  --accent: #ccd0f8;
+  --accent-strong: #dbdefb;
+  --accent-soft: rgba(204, 208, 248, 0.18);
+  --accent-pastel: #c9cdf5;
+  --on-accent: #1b1d26;
+  --secondary: #f4cede;
+  --secondary-strong: #fae4ef;
+  --secondary-soft: rgba(244, 206, 222, 0.16);
+  --secondary-pastel: #f7d4e6;
+  --sky: #b4e0ec;
+  --sky-soft: #e6f4fb;
+  --glow-sky: 52 210 225;
+  --glow-lav: 140 138 245;
+  --glow-pink: 240 118 168;
+  --glow-ring-a: 0.35;
+  --glow-hairline-a: 0.08;
+  --glow-glow-a: 0.07;
+  --glow-glow-2-a: 0.033;
+  --glow-shadow: 0 18px 38px -20px rgb(140 138 245 / 0.32),
+    0 2px 12px -6px rgb(52 210 225 / 0.22),
+    inset 0 0 0 1px rgb(140 138 245 / 0.08);
+  --chip-wash-a: 0.055;
+  --chip-ring-a: 0.58;
+  --chip-hairline-a: 0.14;
+  --card-lift: 2%;
+  --gradient-brand: linear-gradient(120deg, #c9cdf5, #e6f4fb 46%, #f7d4e6);
+  --gradient-brand-text: linear-gradient(120deg, #ccd0f8, #f4cede);
+  --skeleton-tone: color-mix(in oklab, var(--foreground) 9%, var(--surface));
+  --skeleton-highlight: color-mix(in oklab, var(--foreground) 18%, var(--surface));
+  color-scheme: dark;
 }
 
 @layer base {
@@ -1721,6 +1802,7 @@ html.dark .shiki span {
   display: flex;
   align-items: center;
   justify-content: center;
+  overscroll-behavior: contain;
   flex: 1 1 0;
   width: 100%;
   min-height: 0;
@@ -1792,8 +1874,6 @@ html.dark .shiki span {
 }
 .lightbox-figure img {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
   width: auto;
   height: auto;
   border-radius: var(--radius-card);
@@ -1825,8 +1905,6 @@ html.dark .shiki span {
 .lightbox-media {
   display: grid;
   place-items: center;
-  max-width: 100%;
-  max-height: 100%;
   border-radius: var(--radius-card);
   box-shadow:
     0 0 0 1px rgb(238 240 247 / 0.12),
@@ -2309,30 +2387,6 @@ html.dark .shiki span {
 .search-skeleton-row {
   padding: 0.7rem 0.6rem;
 }
-.search-skeleton-line {
-  height: 0.5rem;
-  margin-top: 0.4rem;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(
-    90deg,
-    var(--surface-2),
-    var(--surface-3),
-    var(--surface-2)
-  );
-  background-size: 220% 100%;
-  animation: search-skeleton 1.8s linear infinite;
-}
-.search-skeleton-line:first-child {
-  margin-top: 0;
-}
-@keyframes search-skeleton {
-  from {
-    background-position: 0 0;
-  }
-  to {
-    background-position: -220% 0;
-  }
-}
 
 @media (max-width: 640px) {
   .search-dialog-viewport {
@@ -2370,19 +2424,19 @@ html.dark .shiki span {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .search-dialog-progress,
-  .search-skeleton-line {
+  .search-dialog-progress {
     animation: none;
   }
 }
 
 /* ---------------------------------------------------------------------------
- * Client-navigation skeleton (src/components/navigation-skeleton.js)
+ * Loading states (route skeletons, image placeholders, tag refresh)
  *
- * The overlay is only in the DOM while the App Router is swapping pages, and
- * only after the ~140 ms delay has passed. It is fixed-position so covering and
- * uncovering the page can never shift layout; the sticky navbar stays visible
- * above it (the box starts at --nav-height) and modals stay above it.
+ * One tone/sweep for every placeholder. Text bars are sized from the real
+ * element (1lh line pitch, 1.15cap bar) so a skeleton sits where the text will
+ * land; block/card placeholders reuse the card surface and shadow tokens.
+ * Containers are aria-hidden; the visible status line is a separate role=status
+ * in the component that owns the pending state.
  * ------------------------------------------------------------------------- */
 .nav-skeleton {
   position: fixed;
@@ -2394,113 +2448,117 @@ html.dark .shiki span {
   overflow: hidden;
   background-color: var(--background);
   pointer-events: none;
-  animation: nav-skeleton-in 140ms var(--ease-out-expo) both;
+  animation: loading-fade var(--loading-delay) var(--ease-out-expo) both;
 }
 .nav-skeleton-inner {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  padding-top: clamp(1.5rem, 5vh, 3rem);
+  padding-top: clamp(1rem, 3vh, 2rem);
+  padding-bottom: 2rem;
 }
-.nav-skeleton-line,
-.nav-skeleton-card {
-  border-radius: var(--radius-control);
-  background-color: var(--surface-2);
-  background-image: linear-gradient(
-    90deg,
-    var(--surface-2),
-    var(--surface-3),
-    var(--surface-2)
-  );
-  background-size: 220% 100%;
-  animation: nav-skeleton-shimmer 1.6s linear infinite;
-}
-/* Content-image placeholder. The <img> box is already reserved by its
-   width/height attributes, so this only paints behind the bitmap while the
-   bytes are in flight; an opaque image hides it as soon as it decodes, and a
-   transparent one keeps it (SVGs, which are usually logos, opt out in the
-   component). Same gradient and keyframes as the navigation/search skeletons.
-   The sweep is bounded to three iterations on purpose: one page can carry a
-   dozen images, and an unbounded animation would keep invalidating paint long
-   after every image has decoded. */
-.img-skeleton {
-  background-color: var(--surface-2);
-  background-image: linear-gradient(
-    90deg,
-    var(--surface-2),
-    var(--surface-3),
-    var(--surface-2)
-  );
-  background-size: 220% 100%;
+.skel-text {
+  --skel-lines: 1;
+  --skel-w1: 100%;
+  --skel-w2: 92%;
+  --skel-w3: 64%;
+  --skel-bar-height: 1.15cap;
+  display: block;
+  overflow: hidden;
+  min-block-size: calc(var(--skel-lines) * 1lh);
+  border-radius: var(--radius-pill);
+  color: transparent;
+  background-color: transparent;
+  background-image:
+    linear-gradient(90deg, var(--skeleton-tone), var(--skeleton-highlight), var(--skeleton-tone)),
+    linear-gradient(90deg, var(--skeleton-tone), var(--skeleton-highlight), var(--skeleton-tone)),
+    linear-gradient(90deg, var(--skeleton-tone), var(--skeleton-highlight), var(--skeleton-tone));
   background-repeat: no-repeat;
-  animation: nav-skeleton-shimmer 1.6s linear 3;
+  background-size:
+    var(--skel-w1) var(--skel-bar-height),
+    var(--skel-w2) var(--skel-bar-height),
+    var(--skel-w3) var(--skel-bar-height);
+  background-position:
+    0 0.3lh,
+    0 calc(1lh + 0.3lh),
+    0 calc(2lh + 0.3lh);
+  animation: skel-text-sweep var(--loading-sweep) linear infinite;
 }
-@media (prefers-reduced-motion: reduce) {
+@keyframes skel-text-sweep {
+  from {
+    background-position:
+      0 0.3lh,
+      0 calc(1lh + 0.3lh),
+      0 calc(2lh + 0.3lh);
+  }
+  to {
+    background-position:
+      -220% 0.3lh,
+      -220% calc(1lh + 0.3lh),
+      -220% calc(2lh + 0.3lh);
+  }
+}
+.skel-block {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background-color: var(--skeleton-tone);
+  animation: loading-fade var(--loading-delay) var(--ease-out-expo) both;
+}
+.skel-block::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(90deg, transparent, var(--skeleton-highlight), transparent);
+  animation: skel-block-sweep var(--loading-sweep) linear infinite;
+}
+@keyframes skel-block-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+.skel-card {
+  --skel-lines: 1;
+}
+.img-skeleton {
+  background-color: var(--skeleton-tone);
+  background-image: linear-gradient(90deg, transparent, var(--skeleton-highlight), transparent);
+  background-size: 60% 100%;
+  background-repeat: no-repeat;
+  animation:
+    loading-fade var(--loading-delay) var(--ease-out-expo) both,
+    img-skeleton-sweep var(--loading-sweep) linear infinite;
+}
+.img-skeleton[data-img-ready="true"] {
+  background-color: transparent;
+  background-image: none;
+  animation: none;
+}
+@keyframes img-skeleton-sweep {
+  from { background-position: -70% 0; }
+  to { background-position: 170% 0; }
+}
+@keyframes loading-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (forced-colors: active) {
+  .skel-text,
+  .skel-block,
   .img-skeleton {
+    forced-color-adjust: none;
+    --skeleton-tone: GrayText;
+    --skeleton-highlight: GrayText;
     animation: none;
   }
-}
-.nav-skeleton-line {
-  height: 0.7rem;
-}
-.nav-skeleton-line--eyebrow {
-  width: 5.5rem;
-  height: 0.55rem;
-  margin-bottom: 0.35rem;
-}
-.nav-skeleton-line--title {
-  width: min(72%, 30rem);
-  height: 1.45rem;
-  border-radius: var(--radius-card);
-}
-.nav-skeleton-line--short {
-  width: min(46%, 18rem);
-  margin-bottom: 0.6rem;
-}
-.nav-skeleton-line--body {
-  width: 92%;
-}
-.nav-skeleton-line--narrow {
-  width: 64%;
-}
-.nav-skeleton-cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-  margin-top: 1.1rem;
-}
-.nav-skeleton-card {
-  height: 8.5rem;
-  border-radius: var(--radius-card);
-}
-@keyframes nav-skeleton-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes nav-skeleton-shimmer {
-  from {
-    background-position: 0 0;
-  }
-  to {
-    background-position: -220% 0;
-  }
-}
-@media (max-width: 767px) {
-  .nav-skeleton-cards {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .nav-skeleton-card:nth-child(n + 2) {
+  .skel-block::after {
     display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .nav-skeleton,
-  .nav-skeleton-line,
-  .nav-skeleton-card {
+  .skel-text,
+  .skel-block,
+  .skel-block::after,
+  .img-skeleton {
     animation: none;
   }
 }
@@ -2543,8 +2601,34 @@ html.dark .shiki span {
    keeps the lazy-render trigger reliable without reserving visible space; the
    rule stops matching as soon as the SVG (or the error fallback text) is
    written in. */
-.mermaid:empty {
-  min-height: 1px;
+.mermaid-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: min(70vh, 640px);
+  border-radius: var(--radius-card);
+}
+.mermaid-frame > .mermaid {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+.mermaid-frame > .mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+.mermaid-skeleton {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+.mermaid-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
 /* ---------------------------------------------------------------------------
@@ -2554,10 +2638,9 @@ html.dark .shiki span {
  * The /tags layout is persistent, so a tag -> tag navigation only replaces the
  * title and the card column. These blocks are painted in-flow (the header one
  * is absolutely positioned inside the header) or absolutely inside the content
- * column -- never as a fixed viewport overlay -- so they cannot cover the
- * sidebar, navbar or footer, and they cannot shift layout when they appear or
- * disappear. They are client-only: the pending provider is false during SSR, so
- * the static HTML carries no skeleton marker.
+ * column, never as a fixed viewport overlay, so they cannot cover the sidebar,
+ * navbar or footer. They are client-only: the pending provider is false during
+ * SSR, so the static HTML carries no skeleton marker.
  * ------------------------------------------------------------------------- */
 .tag-header-skeleton {
   position: absolute;
@@ -2566,38 +2649,8 @@ html.dark .shiki span {
   padding-top: 3rem; /* matches the header's pt-12 */
   background-color: var(--background);
   pointer-events: none;
-  animation: tag-skeleton-in 140ms var(--ease-out-expo) both;
+  animation: loading-fade var(--loading-delay) var(--ease-out-expo) both;
 }
-.tag-header-skeleton-line,
-.tag-skeleton-line {
-  border-radius: var(--radius-control);
-  background-color: var(--surface-2);
-  background-image: linear-gradient(
-    90deg,
-    var(--surface-2),
-    var(--surface-3),
-    var(--surface-2)
-  );
-  background-size: 220% 100%;
-  animation: nav-skeleton-shimmer 1.6s linear infinite;
-}
-.tag-header-skeleton-line--eyebrow {
-  width: 5.5rem;
-  height: 0.6rem;
-  margin-top: 0.2rem;
-}
-.tag-header-skeleton-line--title {
-  width: min(62%, 22rem);
-  height: 1.5rem;
-  margin-top: 0.75rem;
-  border-radius: var(--radius-card);
-}
-.tag-header-skeleton-line--subtitle {
-  width: min(48%, 16rem);
-  height: 0.7rem;
-  margin-top: 0.8rem;
-}
-
 .tag-content-skeleton {
   position: absolute;
   inset: 0;
@@ -2605,7 +2658,7 @@ html.dark .shiki span {
   overflow: hidden;
   background-color: var(--background);
   pointer-events: none;
-  animation: tag-skeleton-in 140ms var(--ease-out-expo) both;
+  animation: loading-fade var(--loading-delay) var(--ease-out-expo) both;
 }
 .tag-content-skeleton-grid {
   display: grid;
@@ -2614,53 +2667,12 @@ html.dark .shiki span {
 }
 @media (min-width: 768px) {
   .tag-content-skeleton-grid {
-    /* PostGrid's md:grid-cols-2 card rhythm */
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.tag-skeleton-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  min-height: 12rem;
-  padding: 1.25rem;
-  border-radius: var(--radius-card);
-  background-color: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-.tag-skeleton-line--meta {
-  width: 7rem;
-  height: 0.6rem;
-}
-.tag-skeleton-line--title {
-  width: 82%;
-  height: 1.1rem;
-  margin-top: 0.35rem;
-}
-.tag-skeleton-line--short {
-  width: 58%;
-}
-.tag-skeleton-line--body {
-  width: 92%;
-  height: 0.65rem;
-}
-.tag-skeleton-line--narrow {
-  width: 64%;
-}
-@keyframes tag-skeleton-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .tag-header-skeleton,
-  .tag-content-skeleton,
-  .tag-header-skeleton-line,
-  .tag-skeleton-line {
+  .tag-content-skeleton {
     animation: none;
   }
 }
-

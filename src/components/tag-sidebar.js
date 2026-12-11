@@ -1,7 +1,5 @@
 "use client";
 
-import { copy } from "../../data/copy.js";
-
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { tagLabel } from "../../data/tagLabels";
@@ -41,7 +39,7 @@ export default function TagSidebar({ sortedTags = [], tagCounts = {} }) {
 
   return (
     <nav
-      aria-label={copy.common.tags}
+      aria-label={"标签"}
       className="sticky-below-nav flex flex-wrap gap-1.5 lg:flex-col lg:gap-1"
       data-tag-sidebar="true"
     >
@@ -57,7 +55,7 @@ export default function TagSidebar({ sortedTags = [], tagCounts = {} }) {
             aria-current={active ? "page" : undefined}
             data-active={active ? "true" : undefined}
             className="nav-item justify-between gap-1 px-3"
-            aria-label={copy.tags.aria(tagLabel(tag), tagCounts[tag])}
+            aria-label={`${tagLabel(tag)}，${tagCounts[tag]} 篇文章`}
           >
             <span>{tagLabel(tag)}</span>
             <span className="text-xs text-faint">{tagCounts[tag]}</span>

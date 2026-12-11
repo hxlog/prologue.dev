@@ -1,7 +1,5 @@
 "use client";
 
-import { copy } from "../../data/copy.js";
-
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { inertBackground, lockScroll, trapFocus } from "../lib/overlay";
 
@@ -40,10 +38,11 @@ function prefersReducedMotion() {
   );
 }
 
-function clampOffset(next, zoomValue, img) {
-  if (zoomValue <= MIN_ZOOM || !img) return { x: 0, y: 0 };
-  const maxX = (img.clientWidth * (zoomValue - 1)) / 2;
-  const maxY = (img.clientHeight * (zoomValue - 1)) / 2;
+function clampOffset(next, zoomValue, img, fitScale = 1) {
+  const scale = zoomValue * fitScale;
+  if (scale <= 1 || !img) return { x: 0, y: 0 };
+  const maxX = (img.clientWidth * (scale - 1)) / 2;
+  const maxY = (img.clientHeight * (scale - 1)) / 2;
   return {
     x: clamp(next.x, -maxX, maxX),
     y: clamp(next.y, -maxY, maxY),
@@ -90,6 +89,11 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
      layers mounted avoids a src-swap flash and lets the user download whichever
      one is actually on screen. */
   const [loadedSrc, setLoadedSrc] = useState(null);
+  // 1 = "fit the stage". The image is laid out at its natural size and the
+  // figure applies zoom * fitScale, so a large bitmap is never capped once and
+  // then scaled again; small images are allowed to grow to the stage.
+  const [fitScale, setFitScale] = useState(1);
+  const fitRef = useRef(1);
 
   const rootRef = useRef(null);
   const stageRef = useRef(null);
@@ -167,6 +171,40 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
     };
   }, [index, baseSrc, hiresSrc]);
 
+  /* Initial scale = contain. naturalWidth/Height come from the clicked image
+     (or the slide payload), so this can run before the bitmap finishes; a
+     ResizeObserver keeps it correct through rotation/orientation and browser
+     chrome changes. */
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return undefined;
+    const measure = () => {
+      const img = imageRef.current?.querySelector("img");
+      // Prefer the bitmap actually on screen: the clicked <img> may have
+      // negotiated a different variant width than the lightbox base src.
+      const naturalWidth = img?.naturalWidth || slide?.width || 0;
+      const naturalHeight = img?.naturalHeight || slide?.height || 0;
+      const rect = stage.getBoundingClientRect();
+      if (!naturalWidth || !naturalHeight || !rect.width || !rect.height) return;
+      const next = Math.min(rect.width / naturalWidth, rect.height / naturalHeight);
+      if (Math.abs(fitRef.current - next) < 0.001) return;
+      fitRef.current = next;
+      setFitScale(next);
+      setOffset({ x: 0, y: 0 });
+    };
+    const frame = requestAnimationFrame(measure);
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    window.addEventListener("resize", measure);
+    window.addEventListener("orientationchange", measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("orientationchange", measure);
+    };
+  }, [slide, index, loadedSrc, opening]);
+
   /* The opening zoom. Runs before the first paint so the bitmap never appears
      at its final size first. No thumbnail geometry is involved: the image simply
      grows from 97% about the stage centre while the scrim fades in. */
@@ -234,11 +272,14 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
     closeTimerRef.current = setTimeout(finish, CLOSE_MS + 160);
   }, [onClose]);
 
-  const zoomTo = useCallback((next) => {
-    const value = clamp(next, MIN_ZOOM, MAX_ZOOM);
-    setZoom(value);
-    setOffset((current) => clampOffset(current, value, imageRef.current));
-  }, []);
+  const zoomTo = useCallback(
+    (next) => {
+      const value = clamp(next, MIN_ZOOM, MAX_ZOOM);
+      setZoom(value);
+      setOffset((current) => clampOffset(current, value, imageRef.current, fitScale));
+    },
+    [fitScale]
+  );
 
   const zoomBy = useCallback(
     (factor) => setZoom((current) => clamp(current * factor, MIN_ZOOM, MAX_ZOOM)),
@@ -380,7 +421,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
       x: drag.offset.x + (event.clientX - drag.x),
       y: drag.offset.y + (event.clientY - drag.y),
     };
-    setOffset(clampOffset(next, zoom, imageRef.current));
+    setOffset(clampOffset(next, zoom, imageRef.current, fitScale));
   };
 
   const endPointer = (event) => {
@@ -442,7 +483,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
           style={
             isCurrent
               ? {
-                  transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${zoom})`,
+                  transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${zoom * fitScale})`,
                   cursor: zoom > MIN_ZOOM ? "grab" : "zoom-in",
                 }
               : undefined
@@ -505,7 +546,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
       data-closing={closing ? "true" : undefined}
       role="dialog"
       aria-modal="true"
-      aria-label={copy.lightbox.viewer(index + 1, total)}
+      aria-label={`图片查看器：第 ${index + 1} 张，共 ${total} 张`}
       onClick={closeOnBackdrop}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -518,7 +559,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
       <button
         type="button"
         className="lightbox-close"
-        aria-label={copy.lightbox.close}
+        aria-label={"关闭"}
         onClick={requestClose}
       >
         <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4" fill="currentColor">
@@ -538,7 +579,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
           <button
             type="button"
             className="lightbox-nav lightbox-nav--prev"
-            aria-label={copy.lightbox.prev}
+            aria-label={"上一张"}
             onClick={(event) => {
               event.stopPropagation();
               go(-1);
@@ -554,7 +595,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
           <button
             type="button"
             className="lightbox-nav lightbox-nav--next"
-            aria-label={copy.lightbox.next}
+            aria-label={"下一张"}
             onClick={(event) => {
               event.stopPropagation();
               go(1);
@@ -580,7 +621,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
         <button
           type="button"
           className="lightbox-tool"
-          aria-label={copy.lightbox.zoomOut}
+          aria-label={"缩小"}
           onClick={() => zoomBy(1 / ZOOM_STEP)}
         >
           <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4" fill="currentColor">
@@ -590,7 +631,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
         <button
           type="button"
           className="lightbox-tool"
-          aria-label={copy.lightbox.zoomIn}
+          aria-label={"放大"}
           onClick={() => zoomBy(ZOOM_STEP)}
         >
           <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4" fill="currentColor">
@@ -600,7 +641,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
         <button
           type="button"
           className="lightbox-tool"
-          aria-label={copy.lightbox.original}
+          aria-label={"原始大小"}
           onClick={resetView}
           disabled={zoom === MIN_ZOOM}
         >
@@ -624,8 +665,8 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
           className="lightbox-tool"
           href={currentHref}
           download={currentName}
-          aria-label={copy.lightbox.downloadCurrent}
-          title={copy.lightbox.downloadCurrentTitle}
+          aria-label={"下载当前图片"}
+          title={"下载当前图片（屏幕上这张）"}
           onClick={(event) => event.stopPropagation()}
         >
           <svg
@@ -646,8 +687,8 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
             className="lightbox-tool lightbox-tool--source"
             href={sourceHref}
             download={sourceName}
-            aria-label={copy.lightbox.downloadOriginal}
-            title={copy.lightbox.downloadOriginalTitle}
+            aria-label={"下载原图"}
+            title={"下载原图（源文件）"}
             onClick={(event) => event.stopPropagation()}
           >
             <svg

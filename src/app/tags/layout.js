@@ -26,7 +26,7 @@ export default function TagsLayout({ children }) {
   const sortedTags = getSortedTags();
 
   return (
-    <TagPendingProvider>
+    <TagPendingProvider tagCounts={tagCounts}>
       <TagHeader tagCounts={tagCounts} />
       <div className="mt-8 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10">
         <aside className="mb-8 lg:mb-0">

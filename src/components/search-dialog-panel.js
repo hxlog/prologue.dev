@@ -1,7 +1,5 @@
 "use client";
 
-import { copy } from "../../data/copy.js";
-
 import {
   Fragment,
   startTransition,
@@ -201,7 +199,7 @@ export default function SearchDialogPanel({ open, onClose }) {
           className="search-dialog"
           onClose={close}
           initialFocus={inputRef}
-          aria-label={copy.search.ariaLabel}
+          aria-label={"搜索全站"}
         >
           <TransitionChild
             as={Fragment}
@@ -250,6 +248,11 @@ export default function SearchDialogPanel({ open, onClose }) {
                     aria-expanded="true"
                     aria-controls="site-search-results"
                     aria-autocomplete="list"
+                    aria-activedescendant={
+                      ordered.length
+                        ? "search-option-" + Math.min(active, ordered.length - 1)
+                        : undefined
+                    }
                     autoComplete="off"
                     spellCheck={false}
                     value={query}
@@ -258,7 +261,7 @@ export default function SearchDialogPanel({ open, onClose }) {
                       setActive(0);
                     }}
                     onKeyDown={onInputKeyDown}
-                    placeholder={copy.search.placeholder}
+                    placeholder={"搜索文章、页面与标签…"}
                   />
                   <span className="hidden sm:inline-flex">
                     <kbd>esc</kbd>
@@ -277,15 +280,15 @@ export default function SearchDialogPanel({ open, onClose }) {
                   className="search-dialog-body"
                   data-loading={loading || undefined}
                   role="listbox"
-                  aria-label={copy.search.resultsLabel}
+                  aria-label={"搜索结果"}
                   aria-live="polite"
                 >
                   {showSkeleton ? (
                     <div className="search-skeleton" aria-hidden="true">
                       {[0, 1, 2].map((row) => (
                         <div key={row} className="search-skeleton-row">
-                          <div className="search-skeleton-line w-1/3" />
-                          <div className="search-skeleton-line w-11/12" />
+                          <div className="skel-text w-1/3" />
+                          <div className="skel-text w-11/12" />
                         </div>
                       ))}
                     </div>
@@ -294,12 +297,13 @@ export default function SearchDialogPanel({ open, onClose }) {
                   {posts.length > 0 ? (
                     <>
                       <p className="search-dialog-group">
-                        {copy.search.posts} <em>{posts.length}</em>
+                        {"文章"} <em>{posts.length}</em>
                       </p>
                       {posts.map((result, index) => (
                         <ResultRow
                           key={result.href}
                           result={result}
+                          rowIndex={index}
                           active={active === index}
                           onHover={() => setActive(index)}
                           onSelect={() => go(result)}
@@ -311,7 +315,7 @@ export default function SearchDialogPanel({ open, onClose }) {
                   {pages.length > 0 ? (
                     <>
                       <p className="search-dialog-group">
-                        {copy.search.pages} <em>{pages.length}</em>
+                        {"页面"} <em>{pages.length}</em>
                       </p>
                       {pages.map((result, index) => {
                         const rowIndex = posts.length + index;
@@ -319,6 +323,7 @@ export default function SearchDialogPanel({ open, onClose }) {
                           <ResultRow
                             key={result.href}
                             result={result}
+                            rowIndex={rowIndex}
                             active={active === rowIndex}
                             onHover={() => setActive(rowIndex)}
                             onSelect={() => go(result)}
@@ -331,7 +336,7 @@ export default function SearchDialogPanel({ open, onClose }) {
                   {tagPages.length > 0 ? (
                     <>
                       <p className="search-dialog-group">
-                        {copy.search.tags} <em>{tagPages.length}</em>
+                        {"标签"} <em>{tagPages.length}</em>
                       </p>
                       {tagPages.map((result, index) => {
                         const rowIndex = posts.length + pages.length + index;
@@ -350,15 +355,15 @@ export default function SearchDialogPanel({ open, onClose }) {
 
                   {status === "ready" && results.length === 0 ? (
                     <div className="search-dialog-empty">
-                      <b>{copy.search.emptyTitle(query.trim())}</b>
-                      {copy.search.emptyHint}
+                      <b>没有找到「{query.trim()}」</b>
+                      {"试试更短的关键词，或换一种说法。"}
                     </div>
                   ) : null}
 
                   {status === "error" ? (
                     <div className="search-dialog-empty">
-                      <b>{copy.search.errorTitle}</b>
-                      {copy.search.errorHint}
+                      <b>{"搜索服务暂时没有响应"}</b>
+                      {"你的输入还在，重试一次即可。"}
                       <div>
                         <button
                           type="button"
@@ -368,7 +373,7 @@ export default function SearchDialogPanel({ open, onClose }) {
                             setRetryToken((token) => token + 1);
                           }}
                         >
-                          {copy.search.retry}
+                          {"重试"}
                         </button>
                       </div>
                     </div>
@@ -376,7 +381,7 @@ export default function SearchDialogPanel({ open, onClose }) {
 
                   {status === "idle" ? (
                     <div className="search-dialog-hint">
-                      {copy.search.minQuery(MIN_QUERY)}
+                      {`输入至少 ${MIN_QUERY} 个字符，搜索标题、正文与标签。`}
                     </div>
                   ) : null}
                 </div>
@@ -384,13 +389,13 @@ export default function SearchDialogPanel({ open, onClose }) {
                 <div className="search-dialog-foot">
                   <span className="search-dialog-key inline-flex">
                     <kbd>↑</kbd>
-                    <kbd>↓</kbd> {copy.search.keySelect}
+                    <kbd>↓</kbd> {"选择"}
                   </span>
                   <span className="search-dialog-key hidden sm:inline-flex">
-                    <kbd>↵</kbd> {copy.search.keyOpen}
+                    <kbd>↵</kbd> {"打开"}
                   </span>
                   <span className="search-dialog-key hidden sm:inline-flex">
-                    <kbd>esc</kbd> {copy.search.keyClose}
+                    <kbd>esc</kbd> {"关闭"}
                   </span>
                   <button
                     type="button"
@@ -400,18 +405,18 @@ export default function SearchDialogPanel({ open, onClose }) {
                     }
                     aria-label={
                       sortMode === "relevance"
-                        ? copy.search.sortToDate
-                        : copy.search.sortToRelevance
+                        ? "当前按相关度排序，切换为按日期排序"
+                        : "当前按日期排序，切换为按相关度排序"
                     }
                   >
-                    {sortMode === "relevance" ? copy.search.sortRelevance : copy.search.sortDate} <span aria-hidden="true">↓</span>
+                    {sortMode === "relevance" ? "相关度" : "日期"} <span aria-hidden="true">↓</span>
                   </button>
                   <span className="search-dialog-count">
                     {status === "ready"
-                      ? copy.search.resultCount(results.length, took)
+                      ? `共 ${results.length} 条结果 · ${took}ms`
                       : loading
-                        ? copy.search.searching
-                        : copy.search.idle}
+                        ? "搜索中…"
+                        : "站点全文搜索"}
                   </span>
                 </div>
               </DialogPanel>
@@ -422,24 +427,25 @@ export default function SearchDialogPanel({ open, onClose }) {
   );
 }
 
-function ResultRow({ result, active, onHover, onSelect }) {
+function ResultRow({ result, rowIndex, active, onHover, onSelect }) {
   const meta =
     result.type === "page"
-      ? copy.search.pages
+      ? "页面"
       : result.type === "tag"
-        ? copy.search.tags
+        ? "标签"
         : [result.date, result.read].filter(Boolean).join(" · ");
   const score = Math.round(Math.max(0, Math.min(1, result.score || 0)) * 100);
 
   return (
     <a
+      id={"search-option-" + rowIndex}
       href={result.href}
       className="search-result"
       data-kind={result.type}
       data-score={score}
       data-active={active ? "true" : undefined}
       role="option"
-      aria-selected={active ? "true" : undefined}
+      aria-selected={active ? "true" : "false"}
       onMouseEnter={onHover}
       onClick={(event) => {
         /* Keep modified clicks (open in a new tab, copy link) native. */
@@ -459,8 +465,8 @@ function ResultRow({ result, active, onHover, onSelect }) {
       </span>
       <span className="search-result-meta">
         {meta ? <span>{meta}</span> : null}
-        <span className="search-result-score" title={copy.search.scoreTitle(score)}>
-          {meta ? " · " : ""}{copy.search.score(score)}
+        <span className="search-result-score" title={`相关度 ${score}%`}>
+          {meta ? " · " : ""}{`相关度 ${score}%`}
         </span>
       </span>
     </a>

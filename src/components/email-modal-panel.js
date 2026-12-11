@@ -1,7 +1,5 @@
 "use client";
 
-import { copy as uiCopy } from "../../data/copy.js";
-
 import Modal from "./modal";
 import siteMetadata from "../../data/sitemetadata";
 import { useCopy } from "../lib/use-copy";
@@ -11,9 +9,9 @@ export default function EmailModalPanel({ open, onClose }) {
   const email = siteMetadata.email;
 
   return (
-    <Modal open={open} onClose={onClose} title={uiCopy.email.title}>
+    <Modal open={open} onClose={onClose} title={"联系我"}>
       <p className="text-sm leading-6 text-muted">
-        {uiCopy.email.intro}
+        {"欢迎来信交流。点击下方按钮即可复制我的邮箱地址。"}
       </p>
 
       <div className="copy-field mt-4">
@@ -27,26 +25,26 @@ export default function EmailModalPanel({ open, onClose }) {
               : "bg-accent-strong text-on-accent hover:bg-accent-strong/90"
           }`}
         >
-          {state === "copied" ? uiCopy.common.copied : uiCopy.common.copy}
+          {state === "copied" ? "已复制 ✓" : "复制"}
         </button>
       </div>
 
       {/* The badge change is visual-only; announce it for assistive tech
           (WCAG 4.1.3) without stealing focus from the button. */}
       <p className="sr-only" role="status" aria-live="polite">
-        {state === "copied" ? uiCopy.email.copied : state === "error" ? uiCopy.common.copyFailed : ""}
+        {state === "copied" ? "已复制邮箱地址" : state === "error" ? "复制失败，请手动复制" : ""}
       </p>
 
       {state === "error" && (
         <p className="mt-2 text-xs text-secondary">
-          {uiCopy.email.copyFailedManual}
+          {"浏览器拒绝了自动复制，请长按/选中上方邮箱手动复制。"}
         </p>
       )}
 
       <p className="mt-4 text-xs text-faint">
-        {uiCopy.email.or}{" "}
+        {"或者"}{" "}
         <a href={`mailto:${email}`} className="link">
-          {uiCopy.email.openApp}
+          {"打开邮件应用"}
         </a>
       </p>
     </Modal>

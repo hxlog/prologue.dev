@@ -100,30 +100,7 @@ const siteMetadata = {
       heading: "设计系统与 UI 标准",
       description:
         "本站的颜色、字体、形状、动效与组件标准：本页直接读取生产 CSS，与实际站点同源。",
-      projects: [
-        {
-          name: "Balanced Portfolio",
-          description:
-            "机构级投资管理工具：全天候风险平价组合与回测、股指期货统计看板、场外期权定价。",
-          repo: "hxlog/balanced-portfolio",
-          stars: "48",
-          forks: "25",
-        },
-        {
-          name: "Prologue",
-          description: "这个站点本身：内容优先的 Next.js 博客。",
-          repo: "hxlog/prologue.dev",
-          stars: "41",
-          forks: "10",
-        },
-        {
-          name: "DSH MCP Tools",
-          description: "DeepSeek Harness 的 MCP 管理器。",
-          repo: "hxlog/dsh-mcp-tools",
-          stars: "3",
-          forks: "0",
-        },
-      ],
+
     },
     llms: {
       description:

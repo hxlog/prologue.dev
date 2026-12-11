@@ -26,6 +26,12 @@ import siteMetadata from "../../../data/sitemetadata";
  */
 
 const UI = siteMetadata.pages.ui;
+
+// Style-gallery fixture only: the real portfolio comes from generated/projects.json.
+const UI_PROJECT_SAMPLE = [
+  { name: "example/project", description: "示例仓库：用于展示开源项目卡片的排版与 hover 语言。", repo: "example/project", stars: 120, forks: 18 },
+  { name: "example/tool", description: "第二个示例，验证两列等宽卡片与长描述的 line-clamp。", repo: "example/tool", stars: 42, forks: 5 },
+];
 const SITE_HOST = String(siteMetadata.siteUrl || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
 
 export const metadata = buildMetadata({
@@ -542,7 +548,7 @@ export default function UiStandardPage() {
               note="Portfolio（/about 正文之后）；复用 .card + card-interactive + card-spotlight。全部卡片等宽两列，没有精选位，也没有额外的超链接按钮——整张卡就是仓库链接。"
             >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {UI.projects.map(({ name, description, repo, stars, forks }) => (
+                {UI_PROJECT_SAMPLE.map(({ name, description, repo, stars, forks }) => (
                   <a
                     key={repo}
                     href={`https://github.com/${repo}`}

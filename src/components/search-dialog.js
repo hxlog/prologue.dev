@@ -2,6 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
+import PanelShell from "./loading/panel-shell";
+import { useLazyPanel } from "../lib/use-lazy-panel";
 
 let panelPromise = null;
 function loadPanel() {
@@ -26,8 +28,7 @@ const Panel = dynamic(loadPanel, { ssr: false });
  * same-origin AI Search proxy only after the reader types.
  */
 export default function SearchDialog() {
-  const [open, setOpen] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const { open, loaded, failed, request, retry, close: closePanel } = useLazyPanel(loadPanel);
   const [panelKey, setPanelKey] = useState(0);
   const openRef = useRef(false);
 
@@ -46,20 +47,14 @@ export default function SearchDialog() {
   const openDialog = useCallback(() => {
     preload();
     setPanelKey((key) => key + 1);
-    setOpen(true);
     openRef.current = true;
-    loadPanel()
-      .then(() => setLoaded(true))
-      .catch(() => {
-        openRef.current = false;
-        setOpen(false);
-      });
-  }, [preload]);
+    request();
+  }, [preload, request]);
 
-  const close = useCallback(() => {
-    setOpen(false);
+  const closeDialog = useCallback(() => {
+    closePanel();
     openRef.current = false;
-  }, []);
+  }, [closePanel]);
 
   /* Open shortcuts. "/" is ignored while typing so it stays a character in the
      search box and in the Giscus iframe's text fields. */
@@ -75,7 +70,7 @@ export default function SearchDialog() {
 
       if (key === "k" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
-        if (openRef.current) close();
+        if (openRef.current) closeDialog();
         else openDialog();
         return;
       }
@@ -92,7 +87,7 @@ export default function SearchDialog() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [close, openDialog]);
+  }, [closeDialog, openDialog]);
 
   return (
     <>
@@ -119,7 +114,16 @@ export default function SearchDialog() {
         </svg>
       </button>
 
-      {loaded ? <Panel key={panelKey} open={open} onClose={close} /> : null}
+      {open && !loaded ? (
+        <PanelShell
+          variant="search"
+          title="正在打开搜索"
+          error={failed ? "搜索面板加载失败" : null}
+          onClose={closeDialog}
+          onRetry={retry}
+        />
+      ) : null}
+      {loaded ? <Panel key={panelKey} open={open} onClose={closeDialog} /> : null}
     </>
   );
 }

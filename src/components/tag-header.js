@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { tagLabel } from "../../data/tagLabels";
 import { useTagPending } from "./tag-pending";
+import { Line } from "./loading/route-skeleton";
 
 /** Current tag slug from a /tags/<slug> pathname (null elsewhere). */
 function tagFromPathname(pathname) {
@@ -36,7 +37,7 @@ export default function TagHeader({ tagCounts = {} }) {
   const slug = tagFromPathname(pathname);
   const label = slug ? tagLabel(slug) : "";
   const count = slug ? (tagCounts[slug] ?? 0) : 0;
-  const pending = useTagPending();
+  const { pending } = useTagPending();
 
   return (
     <header className="relative pt-12" data-tag-header="true">
@@ -57,14 +58,10 @@ export default function TagHeader({ tagCounts = {} }) {
         {slug} {label}
       </span>
       {pending ? (
-        <div
-          className="tag-header-skeleton"
-          data-tag-header-skeleton="true"
-          aria-hidden="true"
-        >
-          <div className="tag-header-skeleton-line tag-header-skeleton-line--eyebrow" />
-          <div className="tag-header-skeleton-line tag-header-skeleton-line--title" />
-          <div className="tag-header-skeleton-line tag-header-skeleton-line--subtitle" />
+        <div className="tag-header-skeleton" data-tag-header-skeleton="true" aria-hidden="true">
+          <Line className="eyebrow" widths={[28]} />
+          <Line className="mt-2 text-h1" widths={[62]} />
+          <Line className="mt-2 text-sm" widths={[48]} />
         </div>
       ) : null}
     </header>

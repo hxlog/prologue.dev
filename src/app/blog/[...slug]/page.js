@@ -1,4 +1,3 @@
-import { copy } from "../../../../data/copy.js";
 import { notFound } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -35,7 +34,9 @@ function slugOf(params) {
 // Non-mutating: the loader returns the shared snapshot, which must not be
 // sorted in place.
 function getAdjacentPosts(posts, post) {
-  const sorted = [...posts].sort(
+  const sorted = posts
+    .filter((candidate) => candidate.draft !== true)
+    .sort(
     (a, b) => new Date(a.publishDate) - new Date(b.publishDate),
   );
 
@@ -76,7 +77,7 @@ export async function generateMetadata(props) {
   const image = post.image?.trim()
     ? {
         url: absoluteUrl(post.image.trim()),
-        alt: post.imageDesc || copy.post.coverAlt(post.title),
+        alt: post.imageDesc || `封面 ${post.title}`,
       }
     : defaultOgImage(post.title, ogParamsFor(post));
 
@@ -107,7 +108,9 @@ export async function generateMetadata(props) {
 }
 
 export function generateStaticParams() {
-  return getPosts().map((post) => ({
+  return getPosts()
+    .filter((post) => post.draft !== true)
+    .map((post) => ({
     slug: post.slugAsParams.split("/"),
   }));
 }
@@ -150,8 +153,8 @@ async function PostView({ params }) {
         <JsonLd data={blogPostingJsonLd(post)} />
         <JsonLd
           data={breadcrumbJsonLd([
-            { name: copy.common.home, path: "/" },
-            { name: copy.post.archive, path: "/blog" },
+            { name: "首页", path: "/" },
+            { name: "归档", path: "/blog" },
             { name: post.title, path: postUrl },
           ])}
         />
@@ -164,7 +167,7 @@ async function PostView({ params }) {
                   {formatDate(post.publishDate)}
                 </time>
                 <span aria-hidden="true">·</span>
-                <span>{copy.post.words(post.readingTime.words)}</span>
+                <span>{`${post.readingTime.words} 字`}</span>
                 <span aria-hidden="true">·</span>
                 <span>{readingTimeLabel(post.readingTime)}</span>
               </div>
@@ -198,7 +201,7 @@ async function PostView({ params }) {
                       src={post.image.trim()}
                       width={heroSize.w || 1920}
                       height={heroSize.h || 1080}
-                      alt={copy.post.coverAlt(post.title)}
+                      alt={`封面 ${post.title}`}
                       loading="eager"
                       preload
                       fetchPriority="high"
@@ -220,7 +223,7 @@ async function PostView({ params }) {
 
             {post.lastmod ? (
               <p className="mt-6 text-sm text-faint">
-                {copy.post.updatedAt(formatDate(post.lastmod))}
+                最后更新于 {formatDate(post.lastmod)}
               </p>
             ) : null}
 
@@ -237,7 +240,7 @@ async function PostView({ params }) {
                 target="_blank"
                 className="transition-colors duration-(--duration-fast) hover:text-accent"
               >
-                {copy.post.viewOnGithub}
+                {"在 GitHub 上查看"}
               </Link>
             </div>
 
@@ -261,7 +264,7 @@ async function PostView({ params }) {
                   className="group max-w-sm"
                 >
                   <p className="text-xs uppercase tracking-wide text-faint">
-                    {copy.post.prev}
+                    {"上一篇"}
                   </p>
                   <p className="mt-1 text-sm text-muted transition-colors duration-(--duration-fast) group-hover:text-accent">
                     {adjacentPosts.previousPostTitle}
@@ -276,7 +279,7 @@ async function PostView({ params }) {
                   className="group max-w-sm sm:text-right"
                 >
                   <p className="text-xs uppercase tracking-wide text-faint">
-                    {copy.post.next}
+                    {"下一篇"}
                   </p>
                   <p className="mt-1 text-sm text-muted transition-colors duration-(--duration-fast) group-hover:text-accent">
                     {adjacentPosts.nextPostTitle}
@@ -296,12 +299,12 @@ async function PostView({ params }) {
               <AboutMe />
             </div>
             <div className="sticky-below-nav toc-panel mt-10">
-              <h2 className="section-label">{copy.post.toc}</h2>
+              <h2 className="section-label">{"目录"}</h2>
               <div className="mt-3">
                 <TableofContent headings={post.headings} />
               </div>
               <Link href="/" className="link mt-6 inline-block text-sm">
-                {copy.post.backHome}
+                {"← 返回首页"}
               </Link>
             </div>
           </aside>

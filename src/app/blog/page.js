@@ -1,4 +1,3 @@
-import { copy } from "../../../data/copy.js";
 import { getPosts } from "../../lib/content";
 import { compareDesc } from "date-fns";
 import PostsLayout from "./bloglistlayout";
@@ -39,7 +38,7 @@ export default function Blog() {
       />
       <JsonLd
         data={breadcrumbJsonLd([
-          { name: copy.common.home, path: "/" },
+          { name: "首页", path: "/" },
           { name: page.title, path: "/blog" },
         ])}
       />
@@ -48,7 +47,7 @@ export default function Blog() {
         tagCounts={getTagCounts()}
         sortedTags={getSortedTags()}
         title={page.title}
-        subtitle={copy.common.postsCount(posts.filter((p) => p.draft !== true).length)}
+        subtitle={`共 ${posts.filter((p) => p.draft !== true).length} 篇文章`}
       />
     </>
   );

@@ -1,4 +1,3 @@
-import { copy } from "../../../data/copy.js";
 import Link from "next/link";
 import PostGrid from "../../components/post-grid";
 import RouteTransition from "../../components/route-transition";
@@ -18,7 +17,7 @@ export default function PostsLayout({
   tagCounts = {},
   sortedTags = [],
   activeTag = null,
-  title = copy.archive.title,
+  title = "归档",
   subtitle,
 }) {
   const slimPosts = posts
@@ -38,7 +37,7 @@ export default function PostsLayout({
         <header className="pt-12">
           {/* The count is the label: on an archive it is the one fact the
               reader wants before scrolling. */}
-          <p className="eyebrow">{copy.common.postCount(slimPosts.length)}</p>
+          <p className="eyebrow">{`${slimPosts.length} 篇文章`}</p>
           <h1 className="mt-2 text-h1 font-semibold tracking-tight text-foreground">
             {title}
             {activeTag ? (
@@ -54,7 +53,7 @@ export default function PostsLayout({
           {sortedTags.length > 0 && (
             <aside className="mb-8 lg:mb-0">
               <nav
-                aria-label={copy.common.tags}
+                aria-label={"标签"}
                 className="sticky-below-nav flex flex-wrap gap-1.5 lg:flex-col lg:gap-1"
               >
                 {sortedTags.map((tag) => {
@@ -69,7 +68,7 @@ export default function PostsLayout({
                       aria-current={active ? "page" : undefined}
                       data-active={active ? "true" : undefined}
                       className="nav-item justify-between gap-1 px-3"
-                      aria-label={copy.tags.aria(tagLabel(tag), tagCounts[tag])}
+                      aria-label={`${tagLabel(tag)}，${tagCounts[tag]} 篇文章`}
                     >
                       <span>{tagLabel(tag)}</span>
                       <span className="text-xs text-faint">

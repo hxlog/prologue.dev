@@ -1,8 +1,7 @@
-import { copy } from "../../data/copy.js";
 import ResponsiveImage from "./responsive-image";
 import { MermaidBlock } from "./mermaid-block";
 import { decodeHtmlEntities } from "../lib/html-entities";
-import { IMAGE_SOURCES } from "../../data/image-sources.js";
+import { IMAGE_SOURCES } from "../../generated/image-sources.js";
 
 /**
  * Turn rendered post HTML into React nodes: a real <figure> tree for body
@@ -76,7 +75,7 @@ function figureNode(block, key) {
   return (
     <figure key={key} className={figureAttrs.class || undefined}>
       {imgTag ? (
-        <button type="button" className="lightbox-trigger block w-full cursor-zoom-in" aria-label={copy.post.zoom}>
+        <button type="button" className="lightbox-trigger block w-full cursor-zoom-in" aria-label={"放大图片"}>
           {imageNode(parseAttrs(imgTag[0]), key + "-img")}
         </button>
       ) : null}

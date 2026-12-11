@@ -365,6 +365,20 @@ async function withConcurrency(items, concurrency, worker) {
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   const allCards = collectCards();
+
+// Two different posts/tags/pages must never collapse to one file name: the
+// sanitiser can eat CJK, and a collision would silently serve the wrong card.
+{
+  const seen = new Map();
+  for (const card of allCards) {
+    if (seen.has(card.key)) {
+      throw new Error(
+        "[og] duplicate card key " + card.key + ": " + seen.get(card.key) + " and " + card.kind
+      );
+    }
+    seen.set(card.key, card.kind);
+  }
+}
   const allKeys = allCards.map((card) => card.key);
 
   let selected = allCards;

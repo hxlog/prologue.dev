@@ -1,7 +1,5 @@
 "use client";
 
-import { copy as uiCopy } from "../../data/copy.js";
-
 import { useState } from "react";
 import Modal from "./modal";
 import { useCopy } from "../lib/use-copy";
@@ -16,7 +14,7 @@ import {
 
 
 
-function CopyButton({ value, label = uiCopy.common.copy }) {
+function CopyButton({ value, label = "复制" }) {
   const { state, copy } = useCopy();
   return (
     <button
@@ -24,7 +22,7 @@ function CopyButton({ value, label = uiCopy.common.copy }) {
       onClick={() => copy(value)}
       className="shrink-0 rounded-md bg-surface-2 px-2 py-1 text-xs font-medium text-muted transition-colors duration-(--duration-fast) hover:bg-accent-strong hover:text-on-accent"
     >
-      {state === "copied" ? uiCopy.common.copied : state === "error" ? uiCopy.agent.manual : label}
+      {state === "copied" ? "已复制 ✓" : state === "error" ? "手动复制" : label}
     </button>
   );
 }
@@ -64,7 +62,7 @@ function CopyRow({ label, description, value }) {
             : "bg-surface-2 text-muted group-hover:bg-accent-strong group-hover:text-on-accent")
         }
       >
-        {state === "copied" ? uiCopy.common.copied : uiCopy.common.copy}
+        {state === "copied" ? "已复制 ✓" : "复制"}
       </span>
     </button>
   );
@@ -75,10 +73,10 @@ export default function AgentEntryPanel({ open, onClose, code }) {
   const isMcp = tab === "mcp";
 
   return (
-    <Modal open={open} onClose={onClose} title={uiCopy.agent.title}>
+    <Modal open={open} onClose={onClose} title={"Agent 接入"}>
       <div
         role="tablist"
-        aria-label={uiCopy.agent.ariaModes}
+        aria-label={"Agent 接入方式"}
         className="grid grid-cols-2 gap-1 rounded-pill border border-border bg-surface-2 p-1"
       >
         {[
@@ -106,9 +104,9 @@ export default function AgentEntryPanel({ open, onClose, code }) {
       <div key={tab} className="page-enter mt-4">
         {isMcp ? (
           <div className="space-y-3">
-            <CodeBlock label={uiCopy.agent.clientConfig} code={MCP_CONFIG} html={code.mcpHtml} />
+            <CodeBlock label={"客户端配置"} code={MCP_CONFIG} html={code.mcpHtml} />
             <CopyRow
-              label={uiCopy.agent.mcpEndpoint}
+              label={"MCP 端点"}
               description="Streamable HTTP"
               value={MCP_ENDPOINT}
             />
@@ -116,17 +114,17 @@ export default function AgentEntryPanel({ open, onClose, code }) {
         ) : (
           <div className="space-y-3">
             <p className="text-sm leading-6 text-muted">
-              {uiCopy.agent.a2aIntro}
+              {"A2A 客户端先读取 Agent Card，再向 JSON-RPC 端点发送消息。"}
             </p>
-            <CodeBlock label={uiCopy.agent.a2aExample} code={A2A_CURL} html={code.a2aHtml} />
+            <CodeBlock label={"A2A 调用示例"} code={A2A_CURL} html={code.a2aHtml} />
             <CopyRow
               label="A2A Agent Card"
-              description={uiCopy.agent.discovery}
+              description={"能力与接口发现文档"}
               value={A2A_CARD}
             />
             <CopyRow
               label="A2A JSON-RPC"
-              description={uiCopy.agent.send}
+              description={"发送 message/send"}
               value={A2A_ENDPOINT}
             />
           </div>

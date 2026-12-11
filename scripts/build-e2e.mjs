@@ -16,10 +16,10 @@ function run(args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-run(["scripts/build-theme-css.mjs"]);
 run(["scripts/build-api-catalog.mjs"]);
 run(["scripts/build-search-index.mjs"]);
 run(["scripts/build-image-variants.mjs"]);
+run(["scripts/build-projects.mjs"]);
 run(["scripts/build-og-images.mjs"]);
 run(["scripts/build-version.mjs"]);
 run(["node_modules/next/dist/bin/next", "build", "--turbopack"]);

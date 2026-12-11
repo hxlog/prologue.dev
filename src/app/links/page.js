@@ -1,4 +1,3 @@
-import { copy } from "../../../data/copy.js";
 import fs from "fs";
 import path from "path";
 import { parse } from "yaml";
@@ -66,7 +65,7 @@ export default async function LinksPage() {
       />
       <JsonLd
         data={breadcrumbJsonLd([
-          { name: copy.common.home, path: "/" },
+          { name: "首页", path: "/" },
           { name: page.heading, path: "/links" },
         ])}
       />

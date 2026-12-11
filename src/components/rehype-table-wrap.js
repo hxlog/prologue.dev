@@ -1,4 +1,3 @@
-import { copy } from "../../data/copy.js";
 import { visit } from "unist-util-visit";
 
 /**
@@ -41,7 +40,7 @@ export default function rehypeTableWrap() {
           tabIndex: 0,
           // hast property name for aria-label (property-information maps it to
           // the aria-label attribute in the output).
-          ariaLabel: copy.post.table,
+          ariaLabel: "表格",
         },
         children: [node],
       };

@@ -1,7 +1,5 @@
 "use client";
 
-import { copy } from "../../data/copy.js";
-
 import { Fragment } from "react";
 import { Dialog, DialogPanel, Transition, TransitionChild } from "@headlessui/react";
 
@@ -71,7 +69,7 @@ export default function Modal({ open, onClose, title, children }) {
                   <button
                     type="button"
                     onClick={onClose}
-                    aria-label={copy.common.close}
+                    aria-label={"关闭"}
                     className="btn-icon h-8 w-8 shrink-0"
                   >
                     <svg

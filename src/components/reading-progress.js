@@ -1,5 +1,3 @@
-"use client";
-
 /**
  * Reading progress bar — pure CSS, zero JS. Uses scroll-driven animations
  * (animation-timeline: scroll()) where supported; in other browsers the bar

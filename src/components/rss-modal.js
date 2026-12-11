@@ -1,10 +1,10 @@
 "use client";
 
-import { copy } from "../../data/copy.js";
-
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { scheduleIdlePreload } from "../lib/idle-preload";
+import PanelShell from "./loading/panel-shell";
+import { useLazyPanel } from "../lib/use-lazy-panel";
 
 let panelPromise = null;
 function loadPanel() {
@@ -25,8 +25,7 @@ const Panel = dynamic(loadPanel, { ssr: false });
  * interception stays here so links in content keep opening the modal.
  */
 export default function RssModal() {
-  const [open, setOpen] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const { open, loaded, failed, request, retry, close } = useLazyPanel(loadPanel);
 
   const preload = useCallback(() => {
     loadPanel().catch(() => {});
@@ -36,11 +35,8 @@ export default function RssModal() {
 
   const openPanel = useCallback(() => {
     preload();
-    setOpen(true);
-    loadPanel()
-      .then(() => setLoaded(true))
-      .catch(() => setOpen(false));
-  }, [preload]);
+    request();
+  }, [preload, request]);
 
   useEffect(() => {
     const openFromAbout = (event) => {
@@ -61,8 +57,8 @@ export default function RssModal() {
         onClick={openPanel}
         onPointerEnter={preload}
         onFocus={preload}
-        aria-label={copy.rss.aria}
-        title={copy.rss.aria}
+        aria-label={"RSS 订阅"}
+        title={"RSS 订阅"}
         className="btn-icon"
       >
         <svg
@@ -79,7 +75,15 @@ export default function RssModal() {
         </svg>
       </button>
 
-      {loaded ? <Panel open={open} onClose={() => setOpen(false)} /> : null}
+      {open && !loaded ? (
+        <PanelShell
+          title="正在打开 RSS 订阅"
+          error={failed ? "订阅面板加载失败" : null}
+          onClose={close}
+          onRetry={retry}
+        />
+      ) : null}
+      {loaded ? <Panel open={open} onClose={close} /> : null}
     </>
   );
 }

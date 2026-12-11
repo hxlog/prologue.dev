@@ -85,15 +85,7 @@ const siteMetadata = {
       heading: "Design system and UI standard",
       description:
         "The site color, type, shape, motion and component standard, read directly from the running CSS.",
-      projects: [
-        {
-          name: "Example Project",
-          description: "Replace this with your own open-source project.",
-          repo: "example/project",
-          stars: "0",
-          forks: "0",
-        },
-      ],
+
     },
     llms: {
       description:

@@ -1,7 +1,5 @@
 "use client";
 
-import { copy } from "../../data/copy.js";
-
 import { useEffect, useMemo, useState } from "react";
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
 import Card from "./card";
@@ -69,7 +67,7 @@ export default function Articles({ articles, topTags = [] }) {
     total > visible ? (
       <div className="mt-8 flex justify-center">
         <button type="button" onClick={loadMore} className="btn btn-ghost">
-          {copy.archive.loadMore}
+          {"加载更多"}
         </button>
       </div>
     ) : null;
@@ -96,7 +94,7 @@ export default function Articles({ articles, topTags = [] }) {
       <TabGroup selectedIndex={tabIndex} onChange={setTabIndex}>
         <TabList className="flex justify-between gap-2 border-b border-border pb-2">
           {[
-            { label: copy.archive.latest, vis: "" },
+            { label: "最新", vis: "" },
             ...topTags.map((tag, i) => ({
               label: tagLabel(tag),
               vis: tagTabVisibility[i] || "",
@@ -124,7 +122,7 @@ export default function Articles({ articles, topTags = [] }) {
                   {loadMoreButton(tagArticlesByTag[i].length)}
                 </>
               ) : (
-                <p className="py-8 text-center text-sm text-faint">{copy.archive.empty}</p>
+                <p className="py-8 text-center text-sm text-faint">{"暂无文章"}</p>
               )}
             </TabPanel>
           ))}

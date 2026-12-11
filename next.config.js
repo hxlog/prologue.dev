@@ -57,13 +57,6 @@ const nextConfig = {
     ],
   },
 
-  // The static export reads no project file at request time; the OG cards,
-  // feeds, llms files and the search index are all generated at build. The
-  // remaining trace entry keeps data/projects.yaml available for the normal
-  // Next build of the published template.
-  outputFileTracingIncludes: {
-    "/*": ["./data/projects.yaml"],
-  },
 };
 
 export default nextConfig;

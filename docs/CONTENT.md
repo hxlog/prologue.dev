@@ -184,7 +184,7 @@ The lightbox paints the largest generated thumbnail first, crossfades the
 authored optimized original over it once decoded, and provides two downloads:
 "下载当前图片" saves the bitmap currently on screen, while "下载原图" saves the
 pre-optimization source file (recovered into `public/static/source/**` and mapped
-by `data/image-sources.js`; the template has no such originals, so its map is
+by `generated/image-sources.js` (built from `public/static/opt` + `source`); the template has no such originals, so its map is
 empty and only the current-image action is meaningful). The source file's pixel
 width is therefore the sharpness ceiling for a zoomed view; the thumbnail
 variants only control normal page rendering.
@@ -204,7 +204,7 @@ variants only control normal page rendering.
 | `tags` | list | no | English slugs from the taxonomy, e.g. `["Economics"]`. |
 | `categories` | list | no | Free-form grouping. |
 | `avatar` | text | no | **Pages only.** Renders a round avatar above the body, e.g. `/static/favicons/avatar.png`. |
-| `portfolio` | checkbox | no | **Pages only.** `true` renders the GitHub project block (from `data/projects.yaml`) after the body, before the comments. |
+| `portfolio` | checkbox | no | **Pages only.** `true` renders the GitHub project block (from the build-time GitHub snapshot in `generated/projects.json`) after the body, before the comments. |
 
 A page under `data/content/pages/` needs only `title` and `description` — it
 does **not** need a `publishDate`.
@@ -218,7 +218,7 @@ component. Everything else on a page should be markdown.
 
 The `portfolio` flag works the same way: set `portfolio: true` in
 `pages/about.md`'s frontmatter to render the project list defined in
-`data/projects.yaml` (name, blurb, GitHub stars/forks). With the flag absent —
+the public repos of `sitemetadata.github` (name/blurb/stars/forks fetched at build). With the flag absent —
 the starter template's default — the block is not rendered at all.
 
 ## Where frontmatter appears

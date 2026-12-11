@@ -1,8 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { scheduleIdlePreload } from "../lib/idle-preload";
+import PanelShell from "./loading/panel-shell";
+import { useLazyPanel } from "../lib/use-lazy-panel";
 
 let panelPromise = null;
 function loadPanel() {
@@ -18,8 +20,7 @@ function loadPanel() {
 const Panel = dynamic(loadPanel, { ssr: false });
 
 export default function EmailModal() {
-  const [open, setOpen] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const { open, loaded, failed, request, retry, close } = useLazyPanel(loadPanel);
 
   const preload = useCallback(() => {
     loadPanel().catch(() => {});
@@ -29,11 +30,8 @@ export default function EmailModal() {
 
   const openPanel = useCallback(() => {
     preload();
-    setOpen(true);
-    loadPanel()
-      .then(() => setLoaded(true))
-      .catch(() => setOpen(false));
-  }, [preload]);
+    request();
+  }, [preload, request]);
 
   return (
     <>
@@ -62,7 +60,15 @@ export default function EmailModal() {
         </svg>
       </button>
 
-      {loaded ? <Panel open={open} onClose={() => setOpen(false)} /> : null}
+      {open && !loaded ? (
+        <PanelShell
+          title="正在打开联系邮箱"
+          error={failed ? "邮箱面板加载失败" : null}
+          onClose={close}
+          onRetry={retry}
+        />
+      ) : null}
+      {loaded ? <Panel open={open} onClose={close} /> : null}
     </>
   );
 }

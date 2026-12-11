@@ -34,7 +34,6 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 import siteMetadata from "../../../data/sitemetadata.js";
-import { light as siteTheme } from "../../../data/theme.js";
 import { tagLabel } from "../../../data/tagLabels.js";
 import { formatDate } from "../date.js";
 import {
@@ -51,22 +50,50 @@ const ASSET_DIR = fileURLToPath(new URL("../../../assets/og/", import.meta.url))
 // 700 the initial-letter avatar. Keep in sync with scripts/build-og-font.mjs.
 const WEIGHTS = [400, 600, 700];
 
-// Read from data/theme.js — the same module scripts/build-theme-css.mjs turns
-// into the site's CSS. The card used to keep its own copy and had drifted
-// (accent #6a6fcd vs #5a5fb8, faint #767e92 vs #646c7e).
-const palette = {
-  paper: siteTheme.background,
-  surface: siteTheme.surface,
-  ink: siteTheme.foreground,
-  muted: siteTheme.muted,
-  faint: siteTheme.faint,
-  lavender: siteTheme["accent-pastel"],
-  pink: siteTheme["secondary-pastel"],
-  sky: siteTheme.sky,
-  accent: siteTheme.accent,
-  secondary: siteTheme.secondary,
-  border: siteTheme.border,
-};
+// The site is CSS-first (Tailwind v4): globals.css owns the palette. Satori
+// cannot read CSS custom properties, but this module is Node-only at build
+// time, so it reads the same :root values instead of keeping a second copy that
+// drifts (the card used to draw #6a6fcd where the site used #5a5fb8).
+const SITE_CSS = path.join(process.cwd(), "src", "app", "globals.css");
+
+function readPalette() {
+  let css;
+  try {
+    css = readFileSync(SITE_CSS, "utf8");
+  } catch {
+    throw new Error("[og] cannot read the palette from " + SITE_CSS);
+  }
+  const root = css.match(/:root\s*\{([\s\S]*?)\n\}/);
+  if (!root) throw new Error("[og] :root palette not found in " + SITE_CSS);
+  const tokens = new Map();
+  for (const match of root[1].matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+);/g)) {
+    tokens.set(match[1], match[2].trim());
+  }
+  const required = {
+    paper: "background",
+    surface: "surface",
+    ink: "foreground",
+    muted: "muted",
+    faint: "faint",
+    lavender: "accent-pastel",
+    pink: "secondary-pastel",
+    sky: "sky",
+    accent: "accent",
+    secondary: "secondary",
+    border: "border",
+  };
+  const palette = {};
+  for (const [key, token] of Object.entries(required)) {
+    const value = tokens.get(token);
+    if (!value) {
+      throw new Error("[og] --" + token + " missing from :root in globals.css");
+    }
+    palette[key] = value;
+  }
+  return palette;
+}
+
+const palette = readPalette();
 
 // v3 brand gradient: the same three stops as --gradient-brand (lavender ->
 // sky -> pink), so the rim, the avatar ring and the hairline cannot drift.

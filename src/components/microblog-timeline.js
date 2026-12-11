@@ -1,4 +1,3 @@
-import { copy } from "../../data/copy.js";
 import { formatRailDate } from "../lib/date";
 import MicroblogEntry from "./microblog-entry";
 
@@ -16,7 +15,7 @@ import MicroblogEntry from "./microblog-entry";
 export default function MicroblogTimeline({ entries, compact = false }) {
   if (!entries?.length) {
     return (
-      <p className="py-6 text-sm text-muted">{copy.microblog.empty}</p>
+      <p className="py-6 text-sm text-muted">{"还没有微博，过几天再来看看。"}</p>
     );
   }
 
@@ -38,7 +37,7 @@ export default function MicroblogTimeline({ entries, compact = false }) {
         <section
           key={group.year}
           className="microblog-year"
-          aria-label={copy.microblog.year(group.year)}
+          aria-label={`${group.year} 年`}
         >
           <span className="microblog-year-label" aria-hidden="true">
             {group.year}

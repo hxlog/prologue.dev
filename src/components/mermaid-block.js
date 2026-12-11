@@ -21,13 +21,14 @@ const NEAR_VIEWPORT_MARGIN = "400px";
 export function MermaidBlock({ chart }) {
   const containerRef = useRef(null);
   const { resolvedTheme } = useTheme();
-  const reactId = useId().replace(/:/g, "");
+  const reactId = useId();
   // Without IntersectionObserver there is nothing to wait for: render on mount.
   // The server pass always takes this branch, but its output is the same empty
   // placeholder either way, so hydration is unaffected.
   const [nearViewport, setNearViewport] = useState(
     () => typeof IntersectionObserver !== "function",
   );
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -80,11 +81,13 @@ export function MermaidBlock({ chart }) {
         const { svg } = await mermaid.render(renderId, chart.trim());
         if (!cancelled && containerRef.current) {
           containerRef.current.innerHTML = svg;
+          setReady(true);
         }
       } catch (error) {
         console.error("Mermaid render failed:", error);
         if (!cancelled && containerRef.current) {
           containerRef.current.textContent = chart.trim();
+          setReady(true);
         }
       }
     })();
@@ -94,14 +97,24 @@ export function MermaidBlock({ chart }) {
     };
   }, [chart, nearViewport, reactId, resolvedTheme]);
 
-  // The :empty placeholder rule in globals.css gives this zero-height element a
-  // single pixel so IntersectionObserver reliably reports it in every engine;
-  // the rule stops applying as soon as the SVG or the fallback text is written.
+  // A fixed-ratio frame reserves the diagram height before mermaid (the
+  // heaviest client dependency on a post) decodes, so writing the SVG cannot
+  // shift the article. Very tall diagrams scroll inside the frame.
   return (
-    <div
-      ref={containerRef}
-      className="mermaid my-6 overflow-x-auto not-prose"
-      aria-label="Mermaid diagram"
-    />
+    <div className="mermaid-frame my-6">
+      <div
+        ref={containerRef}
+        className="mermaid overflow-x-auto not-prose"
+        aria-label="Mermaid diagram"
+        aria-busy={ready ? undefined : "true"}
+      />
+      {ready ? null : <div className="mermaid-skeleton skel-block" aria-hidden="true" />}
+      <p className="sr-only" role="status">
+        {ready ? "" : "正在渲染图表"}
+      </p>
+      <noscript>
+        <p className="mermaid-fallback">图表需要 JavaScript 才能渲染。</p>
+      </noscript>
+    </div>
   );
 }
