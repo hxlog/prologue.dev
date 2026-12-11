@@ -204,6 +204,12 @@ async function applyStarterTemplate(worktreeRoot) {
     path.join(ROOT, "scripts", "build-search-index.mjs"),
     path.join(worktreeRoot, "scripts", "build-search-index.mjs")
   );
+  // dev/build/export all start with it, and it is the only writer of
+  // src/app/theme.generated.css, so the snapshot cannot build without it.
+  copyFile(
+    path.join(ROOT, "scripts", "build-theme-css.mjs"),
+    path.join(worktreeRoot, "scripts", "build-theme-css.mjs")
+  );
   copyFile(
     path.join(ROOT, "scripts", "build-image-variants.mjs"),
     path.join(worktreeRoot, "scripts", "build-image-variants.mjs")
@@ -388,6 +394,12 @@ jobs:
     path.join(TEMPLATE_ROOT, "data", "tagLabels.js"),
     path.join(worktreeRoot, "data", "tagLabels.js")
   );
+  // The palette is the one file every colour consumer reads (CSS generation and
+  // the OG renderer); the starter ships the same design, but from its own copy.
+  copyFile(
+    path.join(TEMPLATE_ROOT, "data", "theme.js"),
+    path.join(worktreeRoot, "data", "theme.js")
+  );
 
   // Reset static assets for template.
   rmSync(path.join(worktreeRoot, "public", "static"), { recursive: true, force: true });
@@ -556,6 +568,7 @@ function ensureTemplateInputs() {
     path.join(TEMPLATE_ROOT, "data", "microblog.yaml"),
     path.join(TEMPLATE_ROOT, "data", "projects.yaml"),
     path.join(TEMPLATE_ROOT, "data", "tagLabels.js"),
+    path.join(TEMPLATE_ROOT, "data", "theme.js"),
     path.join(TEMPLATE_ROOT, "public", "static"),
   ];
 

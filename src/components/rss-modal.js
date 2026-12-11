@@ -1,5 +1,7 @@
 "use client";
 
+import { copy } from "../../data/copy.js";
+
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { scheduleIdlePreload } from "../lib/idle-preload";
@@ -59,8 +61,8 @@ export default function RssModal() {
         onClick={openPanel}
         onPointerEnter={preload}
         onFocus={preload}
-        aria-label="RSS 订阅"
-        title="RSS 订阅"
+        aria-label={copy.rss.aria}
+        title={copy.rss.aria}
         className="btn-icon"
       >
         <svg

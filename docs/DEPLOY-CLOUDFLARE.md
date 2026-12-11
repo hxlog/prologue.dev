@@ -26,9 +26,16 @@ Worker. The template ships its own `wrangler.jsonc` + `yarn export` /
   ("PPR cannot be enabled in export mode"), so the source is plain static Next:
   every route is prerendered at build, client navigation uses the generated
   RSC payload `.txt` files, and React 19 `<ViewTransition>` keeps working.
-- Cloudflare serves asset responses for free and unlimited; the Worker has no
-  user code (wrangler adds only an internal no-op for unmatched paths). Free plan
-  is sufficient: 20,000 files / 25 MiB per file, custom domains included.
+- Cloudflare serves asset bytes for free, but this zone sets `run_worker_first: true`,
+  so every request (HTML, RSC, JS, static asset) first reaches the Worker and is
+  counted against the Workers Free plan's **100,000 requests/day**. A cold page
+  load is ~55 same-origin requests, so the free tier covers roughly 1.8k cold
+  loads/day; past that Cloudflare answers **429** until the UTC day resets. That
+  ceiling is the accepted trade for Markdown-for-Agents plus `/search` on the Free
+  plan (the alternatives are a paid Workers plan, or `run_worker_first` exceptions
+  that change routing and re-introduce the asset-served-directly path). Storage
+  limits are not the binding constraint: 20,000 files / 25 MiB per file, custom
+  domains included.
 - Everything render-time is generated at build: OG cards (70), RSS/Atom/JSON
   feeds, llms.txt, sitemap.xml, robots.txt, the search index (full + lite).
 

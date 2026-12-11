@@ -1,5 +1,7 @@
 "use client";
 
+import { copy } from "../../data/copy.js";
+
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { inertBackground, lockScroll, trapFocus } from "../lib/overlay";
 
@@ -503,7 +505,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
       data-closing={closing ? "true" : undefined}
       role="dialog"
       aria-modal="true"
-      aria-label={`图片查看器：第 ${index + 1} 张，共 ${total} 张`}
+      aria-label={copy.lightbox.viewer(index + 1, total)}
       onClick={closeOnBackdrop}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -516,7 +518,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
       <button
         type="button"
         className="lightbox-close"
-        aria-label="关闭"
+        aria-label={copy.lightbox.close}
         onClick={requestClose}
       >
         <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4" fill="currentColor">
@@ -536,7 +538,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
           <button
             type="button"
             className="lightbox-nav lightbox-nav--prev"
-            aria-label="上一张"
+            aria-label={copy.lightbox.prev}
             onClick={(event) => {
               event.stopPropagation();
               go(-1);
@@ -552,7 +554,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
           <button
             type="button"
             className="lightbox-nav lightbox-nav--next"
-            aria-label="下一张"
+            aria-label={copy.lightbox.next}
             onClick={(event) => {
               event.stopPropagation();
               go(1);
@@ -578,7 +580,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
         <button
           type="button"
           className="lightbox-tool"
-          aria-label="缩小"
+          aria-label={copy.lightbox.zoomOut}
           onClick={() => zoomBy(1 / ZOOM_STEP)}
         >
           <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4" fill="currentColor">
@@ -588,7 +590,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
         <button
           type="button"
           className="lightbox-tool"
-          aria-label="放大"
+          aria-label={copy.lightbox.zoomIn}
           onClick={() => zoomBy(ZOOM_STEP)}
         >
           <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4" fill="currentColor">
@@ -598,7 +600,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
         <button
           type="button"
           className="lightbox-tool"
-          aria-label="原始大小"
+          aria-label={copy.lightbox.original}
           onClick={resetView}
           disabled={zoom === MIN_ZOOM}
         >
@@ -622,8 +624,8 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
           className="lightbox-tool"
           href={currentHref}
           download={currentName}
-          aria-label="下载当前图片"
-          title="下载当前图片（屏幕上这张）"
+          aria-label={copy.lightbox.downloadCurrent}
+          title={copy.lightbox.downloadCurrentTitle}
           onClick={(event) => event.stopPropagation()}
         >
           <svg
@@ -644,8 +646,8 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
             className="lightbox-tool lightbox-tool--source"
             href={sourceHref}
             download={sourceName}
-            aria-label="下载原图"
-            title="下载原图（源文件）"
+            aria-label={copy.lightbox.downloadOriginal}
+            title={copy.lightbox.downloadOriginalTitle}
             onClick={(event) => event.stopPropagation()}
           >
             <svg

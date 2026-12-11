@@ -90,19 +90,19 @@ This repo is mirrored to a public template (`hxlog/prologue-blog-template`) **wi
 **Implications when editing:**
 - The `template/` directory is the starter's overrides — not used by this site, but *is* what template users receive. Edit it when you intend to change the template's default content/assets.
 - Anything new added for the template must be placed under `template/` (or whitelisted in `applyStarterTemplate`), or it won't ship. `ensureTemplateInputs()` asserts the required ones exist, so a missing file fails the publish rather than shipping a broken clone.
-- Template-critical files that live in `src/` or `scripts/` are copied explicitly by `applyStarterTemplate`: `scripts/build-search-index.mjs` — the only script the shipped `package.json` invokes. **Anything the shipped `dev`/`build` scripts invoke must be in that list**, or a fresh clone fails on its first command.
-- `template/data/{microblog.yaml,links.yaml,sitemetadata.js,headerNavLinks.js,tagLabels.js}` and `template/public/static/` are required inputs; five `src/` files import the two `.js` data modules, so a template without them does not build.
+- Template-critical files that live in `src/` or `scripts/` are copied explicitly by `applyStarterTemplate`: `scripts/build-theme-css.mjs` (first in every dev/build/export chain) and `scripts/build-search-index.mjs`. **Anything the shipped `dev`/`build` scripts invoke must be in that list**, or a fresh clone fails on its first command.
+- `template/data/{microblog.yaml,links.yaml,sitemetadata.js,copy.js,theme.js,headerNavLinks.js,tagLabels.js}` and `template/public/static/` are required inputs; five `src/` files import the two `.js` data modules, so a template without them does not build.
 - Locally, `yarn publish` builds and inspects the snapshot under `.tmp/` (gitignored) and stops; `yarn publish -- --push` is what force-pushes. CI passes `--push`.
 
 ## Design system
 
-Semantic tokens live in `src/app/globals.css` under `@theme inline`, mapped to CSS variables that flip under `.dark`.
+Colour values live in **`data/theme.js`** (the one hand-edited palette): `scripts/build-theme-css.mjs` renders it into the gitignored `src/app/theme.generated.css`, which `globals.css` imports, and `src/lib/og/render.js` reads the same module for the share cards. UI wording lives in **`data/copy.js`**; components read it instead of hard-coding Chinese strings. Both files are part of the `/data` contract — edit them, never the generated CSS or a hex value inside a component.
 
 **Brand primitives: lavender `#b5b5e5`, pink `#e6c9d9`, warm stone `#a8a29e`** (`--color-brand-*`) are the historical source swatches and carry no semantics. The pastels actually painted are `--accent-pastel #c9cdf5` / `--secondary-pastel #f7d4e6` / `--sky #b4e0ec`. None carry text; everything reads a semantic token.
 
 **v3 "ice lavender" palette.** v2 ("cool paper") moved the neutrals from warm stone to cool slate; v3 pushes the accent one step lighter, because the purple still read as heavy:
 
-- **Light**: background `#f7f8fc`, ink `#2f3446` (11.6:1), surfaces `#ffffff` / `#f1f3fa` / `#e5e8f3`, `--muted #5d6579` (5.49:1), `--faint #767e92` (3.83:1, metadata only), accent `#6a6fcd` (**4.15:1** on the page, 4.40:1 on a white card), secondary `#b85680` (4.23:1). **The accent is deliberately below AA for small text, but only for chrome** — eyebrows, the active nav pill, card-title hover, tints. Body copy does not use it: prose links and inline code use `--accent-strong` / `--secondary-strong` (≥5:1), and any *fill carrying a label* uses `--accent-strong` too (5.35:1 with white). Link hover goes lighter, not darker.
+- **Light**: background `#f7f8fc`, ink `#2f3446` (11.6:1), surfaces `#ffffff` / `#f1f3fa` / `#e5e8f3`, `--muted #5d6579` (5.49:1), `--faint #646c7e` (4.96:1), accent `#5a5fb8` (5.26:1 on the page, 5.58:1 on white), secondary `#b85680` (4.23:1). **Secondary misses AA for small text**, so it only carries borders, tints and decoration. Anything that needs 4.5:1 uses the strong inks: `--accent-strong #5c61c0` (5.04:1) for the text gradient and prose links, `--secondary-strong #ab4a71` (5.01:1) for the second gradient stop and ordered-list markers; a label on an accent fill uses `--on-accent` (white at 5.58:1). Link hover goes lighter, not darker.
 - **Dark**: background `#14161d`, surfaces `#1c1f28` / `#242832` / `#2f3441`, ink `#eef0f7` (15.9:1), `--muted #b3b8c6` (9.1:1), `--faint #979db0` (6.7:1), accent `#ccd0f8`, secondary `#f4cede`. `--border-strong` is `0.14`, not `0.18` — the brighter hairline was half of the "dark hover is too white" report.
 - **Sky `#b4e0ec`** (`--sky`) exists for gradients and the cursor glow only — never text, never a control, so it cannot fail contrast.
 - `--accent-strong` means "more contrast against the current background" (darker in light mode, lighter in dark). `--on-accent` is white in light mode / `#1b1d26` in dark.
@@ -165,10 +165,10 @@ Tags: canonical slugs are English (15-tag taxonomy), Chinese display labels live
 
 ## Open Graph card
 
-`src/app/og/route.js` draws a 1200×630 light-mode card with `next/og` (Satori). Everything the card depends on travels in the query string (`title`, `date`, `read`, `tags`), which is why `s-maxage=31536000, immutable` is safe; call sites build it with `URLSearchParams` (`src/lib/feed/urls.js`).
+OG cards are **build-time PNGs**: `scripts/build-og-images.mjs` renders every card in Node with `next/og` (Satori) into `public/og/<key>.png`, and `src/lib/og/keys.js` is the single key/version source used by metadata, feeds, JSON-LD and the sitemap. The request-time `/og` route is gone; the URL contract is `/og/<key>.png?v=6` (bump `OG_IMAGE_VERSION` when the card design or its text changes).
 
 - Satori has no grid and no `filter: blur` — blooms are stacked radial gradients, and every element with children needs `display: "flex"`.
-- The palette is duplicated in the file: Satori resolves inline styles outside the document and cannot read CSS custom properties. Keep it in sync with `:root`.
+- The palette is imported from `data/theme.js` — the same module that generates the site's CSS — because Satori resolves inline styles outside the document and cannot read CSS custom properties. Do not hard-code a hex value here again.
 - Fonts and the avatar come from `assets/og/` (three Noto Sans SC subset TTFs + `glyphs.json` + no committed avatar copy — the card derives it from data.sitemetadata.avatar, generated by the maintainer script `scripts/build-og-font.mjs`). Nothing is fetched at request time and `sharp` is no longer in the `/og` module graph — it used to cost 6 Google round-trips (195–790 ms) and a 58–134 ms resize per cold render. `outputFileTracingIncludes['/og']` must list `./assets/og/**`, or the deployed function falls back to remote fonts and an initial-letter avatar. A glyph the subset lacks still falls back to a per-card Google subset.
 - Fonts are fetched per card as a Google Fonts `text=` subset of the exact glyphs drawn; a failed weight is dropped, not retried.
 - Post cards carry date / reading time / 3 tags + `+N`; page cards drop those rows and centre the title. Both always show blog name, domain and author.

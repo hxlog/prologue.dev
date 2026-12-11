@@ -34,6 +34,7 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 import siteMetadata from "../../../data/sitemetadata.js";
+import { light as siteTheme } from "../../../data/theme.js";
 import { tagLabel } from "../../../data/tagLabels.js";
 import { formatDate } from "../date.js";
 import {
@@ -50,18 +51,21 @@ const ASSET_DIR = fileURLToPath(new URL("../../../assets/og/", import.meta.url))
 // 700 the initial-letter avatar. Keep in sync with scripts/build-og-font.mjs.
 const WEIGHTS = [400, 600, 700];
 
+// Read from data/theme.js — the same module scripts/build-theme-css.mjs turns
+// into the site's CSS. The card used to keep its own copy and had drifted
+// (accent #6a6fcd vs #5a5fb8, faint #767e92 vs #646c7e).
 const palette = {
-  paper: "#f7f8fc",
-  surface: "#ffffff",
-  ink: "#2f3446",
-  muted: "#5d6579",
-  faint: "#767e92",
-  lavender: "#c9cdf5",
-  pink: "#f7d4e6",
-  sky: "#b4e0ec",
-  accent: "#6a6fcd",
-  secondary: "#b85680",
-  border: "rgba(47, 52, 70, 0.10)",
+  paper: siteTheme.background,
+  surface: siteTheme.surface,
+  ink: siteTheme.foreground,
+  muted: siteTheme.muted,
+  faint: siteTheme.faint,
+  lavender: siteTheme["accent-pastel"],
+  pink: siteTheme["secondary-pastel"],
+  sky: siteTheme.sky,
+  accent: siteTheme.accent,
+  secondary: siteTheme.secondary,
+  border: siteTheme.border,
 };
 
 // v3 brand gradient: the same three stops as --gradient-brand (lavender ->

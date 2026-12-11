@@ -16,6 +16,7 @@ function run(args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
+run(["scripts/build-theme-css.mjs"]);
 run(["scripts/build-search-index.mjs"]);
 run(["scripts/build-image-variants.mjs"]);
 run(["scripts/build-version.mjs"]);

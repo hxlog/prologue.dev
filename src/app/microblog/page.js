@@ -1,3 +1,4 @@
+import { copy } from "../../../data/copy.js";
 import PageTransition from "../../components/page-transition";
 import RouteTransition from "../../components/route-transition";
 import MicroblogTimeline from "../../components/microblog-timeline";
@@ -26,7 +27,7 @@ export async function generateMetadata() {
       ...FEED_TYPES,
       "application/rss+xml": [
         { url: absoluteUrl("/rss"), title: "RSS" },
-        { url: absoluteUrl("/microblog/rss"), title: "微博 RSS" },
+        { url: absoluteUrl("/microblog/rss"), title: copy.microblog.rssTitle },
       ],
     },
     search: {
@@ -62,14 +63,14 @@ export default async function MicroblogPage() {
           url,
           about: false,
           items: entries.map((entry) => ({
-            name: (entry.paragraphs[0] || "微博").slice(0, 80),
+            name: (entry.paragraphs[0] || copy.microblog.title).slice(0, 80),
             path: `/microblog#${entry.id}`,
           })),
         })}
       />
       <JsonLd
         data={breadcrumbJsonLd([
-          { name: "首页", path: "/" },
+          { name: copy.common.home, path: "/" },
           { name: page.heading, path: "/microblog" },
         ])}
       />

@@ -1,5 +1,7 @@
 "use client";
 
+import { copy as uiCopy } from "../../data/copy.js";
+
 import { useState } from "react";
 import Modal from "./modal";
 import siteMetadata, { wechatofficialaccount } from "../../data/sitemetadata";
@@ -8,11 +10,11 @@ import { useCopy } from "../lib/use-copy";
 const SITE = String(siteMetadata.siteUrl || "").replace(/\/+$/, "");
 
 const FEEDS = [
-  { key: "wechat", label: "博文", desc: "微信公众号", url: wechatofficialaccount, copied: "已复制微信公众号名称" },
-  { key: "rss", label: "博文", desc: "RSS 2.0", url: `${SITE}/rss`, copied: "已复制 RSS 2.0 全文输出地址" },
-  { key: "atom", label: "博文", desc: "Atom Feed", url: `${SITE}/atomfeed`, copied: "已复制 Atom 全文输出地址" },
-  { key: "json", label: "博文", desc: "JSON Feed", url: `${SITE}/jsonfeed`, copied: "已复制 JSON Feed 全文输出地址" },
-  { key: "microblog", label: "微博图文", desc: "RSS 2.0", url: `${SITE}/microblog/rss`, copied: "已复制微博图文 RSS 地址" },
+  { key: "wechat", ...uiCopy.rss.feeds.wechat, url: wechatofficialaccount },
+  { key: "rss", ...uiCopy.rss.feeds.rss, url: `${SITE}/rss` },
+  { key: "atom", ...uiCopy.rss.feeds.atom, url: `${SITE}/atomfeed` },
+  { key: "json", ...uiCopy.rss.feeds.json, url: `${SITE}/jsonfeed` },
+  { key: "microblog", ...uiCopy.rss.feeds.microblog, url: `${SITE}/microblog/rss` },
 ];
 
 export default function RssModalPanel({ open, onClose }) {
@@ -25,11 +27,11 @@ export default function RssModalPanel({ open, onClose }) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="订阅更新">
+    <Modal open={open} onClose={onClose} title={uiCopy.rss.title}>
       <p className="text-sm leading-6 text-muted">
-        文章订阅均为
-        <span className="font-medium text-accent">全文输出</span>
-        ，微博RSS包括日常含图文的随想，更新频率较高。点击右侧链接即可复制订阅地址，粘贴到你的 RSS 阅读器。
+        {uiCopy.rss.intro}
+        <span className="font-medium text-accent">{uiCopy.rss.fullText}</span>
+        {uiCopy.rss.introRest}
       </p>
 
       <ul className="mt-4 space-y-2.5">
@@ -55,7 +57,7 @@ export default function RssModalPanel({ open, onClose }) {
                     : "bg-surface-2 text-muted group-hover:bg-accent-strong group-hover:text-on-accent"
                 }`}
               >
-                {state === "copied" && copiedKey === feed.key ? "已复制 ✓" : "复制"}
+                {state === "copied" && copiedKey === feed.key ? uiCopy.common.copied : uiCopy.common.copy}
               </span>
             </button>
           </li>
@@ -67,15 +69,15 @@ export default function RssModalPanel({ open, onClose }) {
           (WCAG 4.1.3). It stays mounted so a change is actually announced. */}
       <p className="sr-only" role="status" aria-live="polite">
         {state === "copied" && copiedKey
-          ? FEEDS.find((feed) => feed.key === copiedKey)?.copied || "已复制"
+          ? FEEDS.find((feed) => feed.key === copiedKey)?.copied || uiCopy.common.copied
           : state === "error"
-            ? "复制失败，请手动复制"
+            ? uiCopy.common.copyFailed
             : ""}
       </p>
 
       {state === "error" && (
         <p className="mt-3 text-xs text-secondary">
-          浏览器拒绝了自动复制，请手动复制上方地址。
+          {uiCopy.rss.copyFailedManual}
         </p>
       )}
     </Modal>

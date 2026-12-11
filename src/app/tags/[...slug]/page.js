@@ -1,3 +1,4 @@
+import { copy } from "../../../../data/copy.js";
 import { notFound } from "next/navigation";
 import { compareDesc } from "date-fns";
 import { getSortedTags } from "../../../lib/tag-counts";
@@ -40,7 +41,7 @@ export async function generateMetadata(props) {
   const slug = slugOf(await props.params);
   if (!getSortedTags().includes(slug)) notFound();
   const label = tagLabel(slug);
-  const description = `标签「${label}」下的所有文章`;
+  const description = copy.tags.title(label);
   return buildMetadata({
     title: label,
     description,
@@ -98,7 +99,7 @@ async function TagArchive({ params }) {
       <JsonLd
         data={collectionPageJsonLd({
           title: label,
-          description: `标签「${label}」下的所有文章`,
+          description: copy.tags.title(label),
           url,
           // Do not emit the article ItemList here. AI Search appends the page's
           // structured data to every crawled chunk, and a tag page must be
@@ -109,8 +110,8 @@ async function TagArchive({ params }) {
       />
       <JsonLd
         data={breadcrumbJsonLd([
-          { name: "首页", path: "/" },
-          { name: `标签「${label}」`, path: `/tags/${slug}` },
+          { name: copy.common.home, path: "/" },
+          { name: copy.tags.crumb(label), path: `/tags/${slug}` },
         ])}
       />
       {/* Only the cards are inside the route transition: the header and the

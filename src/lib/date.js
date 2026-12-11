@@ -1,3 +1,4 @@
+import { copy } from "../../data/copy.js";
 /**
  * Site-wide date formatting (replaces moment.js).
  *
@@ -42,7 +43,7 @@ export function formatDate(dateLike) {
 export function readingTimeLabel(readingTime) {
   if (!readingTime) return "";
   const minutes = Math.max(1, Math.ceil(readingTime.minutes ?? 1));
-  return `约 ${minutes} 分钟`;
+  return copy.post.readingTime(minutes);
 }
 
 /**

@@ -1,3 +1,4 @@
+import { copy } from "../../../data/copy.js";
 import { notFound } from "next/navigation";
 import dynamic from "next/dynamic";
 import ResponsiveImage from "../../components/responsive-image";
@@ -77,7 +78,7 @@ export default function PagePage({ params }) {
           </PageTransition>
           <aside className="hidden xl:block">
             <div className="sticky-below-nav toc-panel pt-12">
-              <h2 className="section-label">目录</h2>
+              <h2 className="section-label">{copy.post.toc}</h2>
               <div className="mt-3">
                 <PageToc params={params} />
               </div>
@@ -106,7 +107,7 @@ async function PageBody({ params }) {
       <JsonLd data={pageJsonLd} />
       <JsonLd
         data={breadcrumbJsonLd([
-          { name: "首页", path: "/" },
+          { name: copy.common.home, path: "/" },
           { name: page.title, path: `/${page.slugAsParams}` },
         ])}
       />
@@ -159,7 +160,7 @@ async function PageToc({ params }) {
   const headings = page.portfolio
     ? [
         ...page.headings,
-        { id: "portfolio-title", text: "开源项目", level: "two" },
+        { id: "portfolio-title", text: copy.post.openSource, level: "two" },
       ]
     : page.headings;
   return <TableofContent headings={headings} />;

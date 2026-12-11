@@ -1,3 +1,4 @@
+import { copy } from "../../data/copy.js";
 import Card from "./card";
 import { getRelatedPosts } from "../lib/related";
 import { readingTimeLabel } from "../lib/date";
@@ -20,7 +21,7 @@ export default function RelatedPosts({ post, allPosts, excludeSlugs = [] }) {
     <section className="mt-12 border-t border-border pt-10">
       <p className="eyebrow">Read More</p>
       <h2 className="mt-2 text-h2 font-semibold tracking-tight text-foreground">
-        相关推荐
+        {copy.post.related}
       </h2>
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         {related.map((relatedPost) => (

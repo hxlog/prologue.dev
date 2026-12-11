@@ -15,7 +15,9 @@
  */
 
 /** Rewrite of the card's visual language? Bump to invalidate cached URLs. */
-export const OG_IMAGE_VERSION = "5";
+// v6: the card palette now follows data/theme.js (accent/faint/border were
+// drifted from the site), so every PNG must be re-rendered and the URL changes.
+export const OG_IMAGE_VERSION = "6";
 
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;

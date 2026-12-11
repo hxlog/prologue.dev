@@ -1,3 +1,4 @@
+import { copy } from "../../data/copy.js";
 import Link from "next/link";
 import EmailModal from "./email-modal";
 import TenYearsLink from "./ten-years-link";
@@ -60,8 +61,8 @@ export default async function Footer() {
           {sitemetadata.zhihu ? (
             <Link
               href={sitemetadata.zhihu}
-              aria-label="知乎"
-              title="知乎"
+              aria-label={copy.footer.zhihu}
+              title={copy.footer.zhihu}
               target="_blank"
               rel="noopener noreferrer"
               className="btn-icon"
