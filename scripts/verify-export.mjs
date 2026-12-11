@@ -6,6 +6,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, extname } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const OUT = process.env.CF_ASSETS_OUT || join(process.cwd(), "out");
 const failures = [];
@@ -29,6 +30,18 @@ ok(existsSync(join(OUT, "atomfeed")), "out/atomfeed missing");
 ok(existsSync(join(OUT, "jsonfeed")), "out/jsonfeed missing");
 ok(existsSync(join(OUT, "sitemap.xml")), "out/sitemap.xml missing");
 ok(existsSync(join(OUT, "robots.txt")), "out/robots.txt missing");
+
+// Animated sources must never get generated variants. sharp's default reader
+// exposes only the first frame, and a <picture> <source> outranks the <img>,
+// so a transcoded variant silently replaces the animation with a still
+// (a 268-frame WebP became a 1-frame image before this was guarded).
+{
+  const manifestUrl = pathToFileURL(join(process.cwd(), "data", "image-variants.js")).href;
+  const manifest = await import(manifestUrl);
+  const animated = new Set(manifest.IMAGE_VARIANTS_ANIMATED || []);
+  const flattened = Object.keys(manifest.IMAGE_VARIANTS || {}).filter((src) => animated.has(src));
+  ok(flattened.length === 0, "animated source also has generated variants: " + flattened.join(", "));
+}
 {
   const catalogPath = join(OUT, ".well-known", "api-catalog");
   ok(existsSync(catalogPath), "out/.well-known/api-catalog missing");

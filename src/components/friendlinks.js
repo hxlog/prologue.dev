@@ -44,6 +44,7 @@ export default function FriendLinks({ friends }) {
                 src={friend.avatar}
                 height={80}
                 width={80}
+                sizes="80px"
                 alt=""
                 unoptimized={/\.(svg|ico)$/i.test(friend.avatar)}
                 className="h-20 w-20 rounded-full object-cover"

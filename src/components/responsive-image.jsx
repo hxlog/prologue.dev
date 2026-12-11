@@ -26,6 +26,13 @@ import { IMAGE_VARIANTS } from "../../data/image-variants.js";
 
 const DEFAULT_SIZES = "100vw";
 
+// Raster images paint a surface + shimmer behind themselves until the bitmap
+// decodes (see .img-skeleton). SVG is excluded: those are usually transparent
+// logos, where a tinted box would read as a bug rather than as a placeholder.
+function skeletonClass(src) {
+	return /\.svg$/i.test(String(src || "").split("?")[0]) ? "" : "img-skeleton";
+}
+
 function cleanSrc(src) {
 	return String(src || "").split("?")[0].split("#")[0];
 }
@@ -66,12 +73,15 @@ export default function ResponsiveImage({
 	const avifSet = entry ? srcSetFor(entry, "avif") : "";
 	const webpSet = entry ? srcSetFor(entry, "webp") : "";
 
-	// A post hero is the LCP candidate: next/image's preload prop used to emit
-	// <link rel="preload" imagesrcset=...>. React 19 hoists a rendered
-	// <link rel="preload"> into <head> keyed on rel + href, so the link is
-	// rendered explicitly here. react-dom's preload() omits href whenever
-	// imageSrcSet is passed (React 19 imageSrcSet mode), which left production
-	// HTML with a preload link that had no href to resolve the hero against.
+	// A post hero has to be discoverable before the parser reaches the larger
+	// <picture> markup, so the link is emitted explicitly. React 19 hoists a
+	// rendered <link rel="preload"> into <head>, but its own image preload drops
+	// href whenever imageSrcSet is present. Removing this link was measured and
+	// reverted: with zero preloads the hero request started at 557 ms instead of
+	// 200 ms (paired A/B, n=12/arm, Slow 4G + 4x CPU, 95% CI [+169, +397]).
+	// React still emits its own href-less copy, which resolves to the same
+	// variant family; the pair never double-fetches (verified on the wire), so
+	// the extra tag is accepted rather than traded for a slower hero.
 	const preloadHref = clean || src;
 	const preloadLink = preload ? (
 		avifSet ? (
@@ -136,7 +146,7 @@ export default function ResponsiveImage({
 					loading={loading}
 					fetchPriority={fetchPriority}
 					decoding={decoding}
-					className={className}
+					className={[skeletonClass(clean), className].filter(Boolean).join(" ")}
 					style={imgStyle}
 					data-original-src={dataOriginalSrc || undefined}
 					data-source-src={dataSourceSrc || undefined}

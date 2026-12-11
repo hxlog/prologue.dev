@@ -2535,6 +2535,31 @@ html.dark .shiki span {
   background-size: 220% 100%;
   animation: nav-skeleton-shimmer 1.6s linear infinite;
 }
+/* Content-image placeholder. The <img> box is already reserved by its
+   width/height attributes, so this only paints behind the bitmap while the
+   bytes are in flight; an opaque image hides it as soon as it decodes, and a
+   transparent one keeps it (SVGs, which are usually logos, opt out in the
+   component). Same gradient and keyframes as the navigation/search skeletons.
+   The sweep is bounded to three iterations on purpose: one page can carry a
+   dozen images, and an unbounded animation would keep invalidating paint long
+   after every image has decoded. */
+.img-skeleton {
+  background-color: var(--surface-2);
+  background-image: linear-gradient(
+    90deg,
+    var(--surface-2),
+    var(--surface-3),
+    var(--surface-2)
+  );
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: nav-skeleton-shimmer 1.6s linear 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .img-skeleton {
+    animation: none;
+  }
+}
 .nav-skeleton-line {
   height: 0.7rem;
 }

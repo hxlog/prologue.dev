@@ -28,6 +28,7 @@ export default function AboutMe() {
             alt={siteMetadata.author}
             width={96}
             height={96}
+            sizes="96px"
             loading="eager"
             className="h-24 w-24 rounded-full object-cover ring-2 ring-background"
             dataOriginalSrc={siteMetadata.avatar}
