@@ -1,50 +1,54 @@
+"use client";
+
+import {
+  AvatarSkeleton,
+  Block,
+  CardSkeleton,
+  CodeSkeleton,
+  Line,
+  ListSkeleton,
+  MediaSkeleton,
+  QuoteSkeleton,
+  TableSkeleton,
+} from "./skeleton-primitives";
+
 /**
- * Route-shaped skeletons.
+ * Destination-shaped skeletons for the client-navigation overlay.
  *
- * The overlay used to paint one generic stack of bars and three cards on every
- * route, so a post, the archive and the two-column home page all got the same
- * shape. Each shape below reuses the real page's container classes and text
- * scale, and the bars use 1lh/1.15cap (see .skel-text in globals.css) so they
- * land on the same line pitch as the content they replace.
- *
- * Shapes are selected by the destination pathname; cards pass a few data-skel-*
- * hints through their link so an article skeleton can match the clicked card
- * (cover / title lines / description lines) without a second fetch.
+ * The shapes use the SAME container classes as the real routes (prose measure,
+ * archive grid, microblog timeline, card grid), so the overlay follows the
+ * real layout at every breakpoint. The article body additionally decodes a
+ * build-generated profile carried by the clicked card: paragraph/quote/media/
+ * code/list blocks in the target post's order, with a canonical fallback.
  */
 
-export function Line({ as: Tag = "div", lines = 1, widths = [100], className = "" }) {
-  const style = { "--skel-lines": String(lines) };
-  for (let index = 0; index < Math.min(widths.length, 3); index += 1) {
-    style["--skel-w" + (index + 1)] = String(widths[index]) + "%";
-  }
-  return <Tag className={"skel-text " + className} style={style} aria-hidden="true" />;
-}
+const ARTICLE_FALLBACK = [
+  ["p", 3],
+  ["q", 2],
+  ["h2"],
+  ["p", 3],
+  ["m", "16x9"],
+  ["p", 2],
+  ["l", 3],
+];
 
-function Block({ className = "" }) {
-  return <div className={"skel-block " + className} aria-hidden="true" />;
-}
-
-export function CardSkeleton() {
-  return (
-    <article className="card skel-card p-5" data-skel-anchor="card" aria-hidden="true">
-      <Line className="text-xs" widths={[36]} />
-      <Line className="mt-2.5 text-lg" lines={2} widths={[96, 58]} />
-      <Line className="mt-2 text-sm" lines={3} widths={[100, 92, 64]} />
-      <div className="mt-auto pt-4">
-        <Block className="h-6 w-16 rounded-pill" />
-      </div>
-    </article>
-  );
-}
-
-function CardGrid({ count = 4 }) {
-  return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-skel-anchor="cards">
-      {Array.from({ length: count }, (_, index) => (
-        <CardSkeleton key={index} />
-      ))}
-    </div>
-  );
+function parseProfile(shape) {
+  if (!shape) return null;
+  const [head, rest = ""] = String(shape).split("|");
+  const blocks = rest
+    .split(",")
+    .filter(Boolean)
+    .map((token) => {
+      if (token === "h2" || token === "h3") return [token];
+      const kind = token[0];
+      const arg = token.slice(1);
+      if (kind === "p" || kind === "q" || kind === "l" || kind === "t") {
+        return [kind, Number(arg) || 1];
+      }
+      if (kind === "m") return ["m", arg || "16x9"];
+      return [kind];
+    });
+  return { hero: head.startsWith("h"), heroRatio: head.slice(1) || "16x9", blocks };
 }
 
 function Chips({ count = 3 }) {
@@ -53,6 +57,141 @@ function Chips({ count = 3 }) {
       {Array.from({ length: count }, (_, index) => (
         <Block key={index} className="h-6 w-16 rounded-pill" />
       ))}
+    </div>
+  );
+}
+
+function CardGrid({ count = 4, columns = "sm:grid-cols-2" }) {
+  return (
+    <div className={"grid grid-cols-1 gap-4 " + columns} data-skel-anchor="cards">
+      {Array.from({ length: count }, (_, index) => (
+        <CardSkeleton key={index} />
+      ))}
+    </div>
+  );
+}
+
+function ArticleAside() {
+  return (
+    <aside className="hidden xl:block" data-skel-anchor="aside">
+      <div className="pt-10">
+        <CardSkeleton />
+      </div>
+      <div className="mt-10 space-y-3">
+        <Line className="text-title" widths={[30]} />
+        <Line className="text-sm" widths={[94]} />
+        <Line className="text-sm" widths={[82]} />
+        <Line className="text-sm" widths={[88]} />
+        <Line className="text-sm" widths={[72]} />
+        <Line className="text-sm" widths={[56]} />
+      </div>
+    </aside>
+  );
+}
+
+function ArticleBody({ blocks }) {
+  return blocks.map(([kind, arg], index) => {
+    if (kind === "q") {
+      return <QuoteSkeleton key={index} lines={arg} className="my-6" />;
+    }
+    if (kind === "h2") {
+      return (
+        <Line key={index} block="h2" className="mt-8 text-h2" widths={[40]} />
+      );
+    }
+    if (kind === "h3") {
+      return (
+        <Line key={index} block="h3" className="mt-6 text-title" widths={[34]} />
+      );
+    }
+    if (kind === "m") {
+      return <MediaSkeleton key={index} ratio={arg} className="my-6" />;
+    }
+    if (kind === "l") {
+      return <ListSkeleton key={index} items={arg} className="my-5" />;
+    }
+    if (kind === "t") {
+      return <TableSkeleton key={index} rows={arg} className="my-6" />;
+    }
+    if (kind === "c") {
+      return <CodeSkeleton key={index} lines={4} className="my-6" />;
+    }
+    return (
+      <Line
+        key={index}
+        block="p"
+        className="mt-4 text-[1.0625rem]"
+        lines={arg || 2}
+        widths={[100, 94, 70]}
+      />
+    );
+  });
+}
+
+function ArticleShape({ hint }) {
+  const profile = parseProfile(hint?.shape);
+  const blocks = profile?.blocks?.length ? profile.blocks : ARTICLE_FALLBACK;
+  const hero = profile?.hero ?? hint?.hero === true;
+
+  return (
+    <div className="gap-10 xl:grid xl:grid-cols-[minmax(0,1fr)_16rem]">
+      <article
+        className="prose mx-auto w-full py-8"
+        data-skel-anchor="content"
+        data-skel-article="true"
+      >
+        <header data-skel-anchor="header">
+          <div className="flex flex-wrap items-center gap-2">
+            <Line className="text-sm" widths={[18]} />
+            <Line className="text-sm" widths={[10]} />
+            <Line className="text-sm" widths={[14]} />
+          </div>
+          <Line className="mt-4 text-h1 sm:text-display" lines={2} widths={[92, 58]} />
+          <Line className="mt-3 text-lead" lines={2} widths={[88, 70]} />
+          <div className="mt-4">
+            <Chips count={3} />
+          </div>
+          {hero ? (
+            <MediaSkeleton ratio={profile?.heroRatio || "16x9"} className="my-6" hero />
+          ) : null}
+        </header>
+        <div className="mt-6" data-skel-blocks="true">
+          <ArticleBody blocks={blocks} />
+        </div>
+      </article>
+      <ArticleAside />
+    </div>
+  );
+}
+
+function PageShape({ about = false }) {
+  return (
+    <div className="gap-10 xl:grid xl:grid-cols-[minmax(0,1fr)_16rem]">
+      <article
+        className="prose mx-auto w-full py-8"
+        data-skel-anchor="content"
+        data-skel-page="true"
+      >
+        <header data-skel-anchor="header">
+          <Line className="text-h1" widths={[55]} />
+          <Line className="mt-2 text-lead" lines={2} widths={[82, 62]} />
+          {about ? <AvatarSkeleton size={100} className="mx-auto my-5" /> : null}
+        </header>
+        <div className="mt-8" data-skel-blocks="true">
+          <Line block="p" className="mt-4 text-[1.0625rem]" lines={3} widths={[100, 94, 70]} />
+          <Line block="p" className="mt-4 text-[1.0625rem]" lines={3} widths={[100, 86, 62]} />
+          <ListSkeleton items={4} className="my-6" />
+          <Line block="p" className="mt-4 text-[1.0625rem]" lines={2} widths={[96, 64]} />
+        </div>
+      </article>
+      <aside className="hidden xl:block" data-skel-anchor="aside">
+        <div className="sticky-below-nav pt-12 space-y-3">
+          <Line className="text-title" widths={[32]} />
+          <Line className="text-sm" widths={[90]} />
+          <Line className="text-sm" widths={[80]} />
+          <Line className="text-sm" widths={[86]} />
+        </div>
+      </aside>
     </div>
   );
 }
@@ -98,9 +237,15 @@ function ArchiveShape() {
       </header>
       <div className="mt-8 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10">
         <aside className="mb-8 lg:mb-0" data-skel-anchor="aside">
-          <nav className="sticky-below-nav flex flex-wrap gap-1.5 lg:flex-col lg:gap-1">
-            {Array.from({ length: 10 }, (_, index) => (
-              <Block key={index} className="h-8 w-full rounded-control" />
+          <nav className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-1">
+            {Array.from({ length: 15 }, (_, index) => (
+              <div
+                key={index}
+                className="flex h-8 w-[4.5rem] items-center justify-between gap-2 rounded-control px-2.5 md:w-20 lg:w-full"
+              >
+                <Block className="h-2.5 w-8" />
+                <Block className="h-2 w-3" />
+              </div>
             ))}
           </nav>
         </aside>
@@ -112,74 +257,6 @@ function ArchiveShape() {
   );
 }
 
-function ArticleShape({ hint }) {
-  const hero = hint && hint.hero === true;
-  return (
-    <div className="gap-10 xl:grid xl:grid-cols-[minmax(0,1fr)_16rem]">
-      <article className="mx-auto min-w-0 max-w-[65ch] py-8" data-skel-anchor="content">
-        <header data-skel-anchor="header">
-          <div className="flex flex-wrap items-center gap-2">
-            <Line className="text-sm" widths={[18]} />
-            <Line className="text-sm" widths={[12]} />
-          </div>
-          <Line className="mt-4 text-h1 sm:text-display" lines={2} widths={[92, 60]} />
-          <Line className="mt-3 text-lead" lines={2} widths={[88, 70]} />
-          <div className="mt-4">
-            <Chips count={3} />
-          </div>
-          {hero ? <Block className="my-6 aspect-[16/9] w-full rounded-card shadow-card" /> : null}
-        </header>
-        <div className="mt-6 space-y-4">
-          <Line className="text-base" lines={3} widths={[100, 96, 72]} />
-          <Line className="text-base" lines={4} widths={[100, 94, 98, 64]} />
-          <Line className="text-base" lines={2} widths={[96, 58]} />
-          <Line className="text-base" lines={3} widths={[100, 90, 70]} />
-        </div>
-      </article>
-      <aside className="hidden xl:block" data-skel-anchor="aside">
-        <div className="pt-10">
-          <CardSkeleton />
-        </div>
-        <div className="mt-10 space-y-3">
-          <Line className="text-title" widths={[30]} />
-          <Line className="text-sm" widths={[94]} />
-          <Line className="text-sm" widths={[82]} />
-          <Line className="text-sm" widths={[88]} />
-          <Line className="text-sm" widths={[72]} />
-          <Line className="text-sm" widths={[56]} />
-        </div>
-      </aside>
-    </div>
-  );
-}
-
-function PageShape() {
-  return (
-    <div className="gap-10 xl:grid xl:grid-cols-[minmax(0,1fr)_16rem]">
-      <article className="mx-auto min-w-0 max-w-[65ch] py-8" data-skel-anchor="content">
-        <header data-skel-anchor="header">
-          <Line className="text-h1" widths={[55]} />
-          <Line className="mt-2 text-lead" lines={2} widths={[80, 60]} />
-        </header>
-        <div className="mt-8 space-y-4">
-          <Line className="text-base" lines={3} widths={[100, 94, 70]} />
-          <Line className="text-base" lines={4} widths={[100, 96, 90, 62]} />
-          <Line className="text-base" lines={4} widths={[100, 92, 98, 58]} />
-          <Line className="text-base" lines={2} widths={[96, 64]} />
-        </div>
-      </article>
-      <aside className="hidden xl:block" data-skel-anchor="aside">
-        <div className="sticky-below-nav pt-12 space-y-3">
-          <Line className="text-title" widths={[32]} />
-          <Line className="text-sm" widths={[90]} />
-          <Line className="text-sm" widths={[80]} />
-          <Line className="text-sm" widths={[86]} />
-        </div>
-      </aside>
-    </div>
-  );
-}
-
 function MicroblogShape() {
   return (
     <div className="mx-auto max-w-2xl py-8">
@@ -188,18 +265,31 @@ function MicroblogShape() {
         <Line className="mt-2 text-h1" widths={[36]} />
         <Line className="mt-2 text-sm" lines={2} widths={[80, 54]} />
       </header>
-      <div className="mt-8 space-y-8" data-skel-anchor="content">
-        {Array.from({ length: 3 }, (_, index) => (
-          <div key={index} className="flex gap-4">
-            <div className="w-12 shrink-0">
-              <Line className="text-sm" widths={[70]} />
-            </div>
-            <div className="min-w-0 flex-1 space-y-3">
-              <Block className="h-4 w-24 rounded-pill" />
-              <CardSkeleton />
-            </div>
-          </div>
-        ))}
+      <div className="microblog-feed mt-8" data-skel-anchor="content">
+        <section className="microblog-year">
+          <span className="microblog-year-label" aria-hidden="true">
+            <Line className="text-[1.5rem]" widths={[46]} />
+          </span>
+          <ol className="microblog-entries">
+            {Array.from({ length: 3 }, (_, index) => (
+              <li key={index} className="microblog-entry">
+                <article className="microblog-card card card-interactive card-spotlight">
+                  <div className="microblog-top">
+                    <Block className="h-3 w-14" />
+                    <span className="microblog-rule" aria-hidden="true" />
+                  </div>
+                  <div className="microblog-body">
+                    <Line
+                      className="microblog-text"
+                      lines={3}
+                      widths={[100, 96, 68]}
+                    />
+                  </div>
+                </article>
+              </li>
+            ))}
+          </ol>
+        </section>
       </div>
     </div>
   );
@@ -208,14 +298,22 @@ function MicroblogShape() {
 function LinksShape() {
   return (
     <div className="py-12">
-      <div className="mx-auto w-40" data-skel-anchor="header">
-        <Line className="eyebrow" widths={[20]} />
-      </div>
-      <Line className="mx-auto mt-2 text-h1" widths={[30]} />
-      <Line className="mx-auto mt-3 text-sm" lines={2} widths={[62, 40]} />
-      <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" data-skel-anchor="content">
+      <header className="mx-auto max-w-2xl text-center" data-skel-anchor="header">
+        <Line className="eyebrow mx-auto" widths={[20]} />
+        <Line className="mx-auto mt-2 text-h1" widths={[46]} />
+        <Line className="mx-auto mt-3 text-sm" lines={2} widths={[72, 56]} />
+      </header>
+      <div
+        className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        data-skel-anchor="content"
+      >
         {Array.from({ length: 6 }, (_, index) => (
-          <article key={index} className="card skel-card p-6 text-center" data-skel-anchor="card" aria-hidden="true">
+          <article
+            key={index}
+            className="card skel-card p-5 text-center"
+            data-skel-anchor="card"
+            aria-hidden="true"
+          >
             <Block className="mx-auto mb-4 h-20 w-20 rounded-full" />
             <Line className="mx-auto text-lg" widths={[52]} />
             <Line className="mx-auto mt-2 text-sm" lines={2} widths={[82, 60]} />
@@ -244,6 +342,8 @@ function FallbackShape() {
 export function shapeFor(pathname) {
   const clean = String(pathname || "/").replace(/\/+$/, "") || "/";
   if (clean === "/") return "home";
+  if (clean === "/about") return "about";
+  if (clean === "/ui") return "fallback";
   if (clean === "/blog") return "archive";
   if (clean.startsWith("/blog/")) return "article";
   if (clean === "/microblog") return "microblog";
@@ -260,6 +360,8 @@ export default function RouteSkeleton({ shape = "fallback", hint = null }) {
       return <ArchiveShape />;
     case "article":
       return <ArticleShape hint={hint} />;
+    case "about":
+      return <PageShape about />;
     case "page":
       return <PageShape />;
     case "microblog":

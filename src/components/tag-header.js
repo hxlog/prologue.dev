@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { tagLabel } from "../../data/tagLabels";
 import { useTagPending } from "./tag-pending";
-import { Line } from "./loading/route-skeleton";
+import { Line } from "./loading/skeleton-primitives";
 
 /** Current tag slug from a /tags/<slug> pathname (null elsewhere). */
 function tagFromPathname(pathname) {

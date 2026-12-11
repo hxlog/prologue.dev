@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 
-import { Line } from "./loading/route-skeleton";
+import { Line } from "./loading/skeleton-primitives";
 
 // Giscus is a third-party iframe: a network round-trip to giscus.app plus its
 // own script and CSS, mounted at the bottom of every article. It used to load

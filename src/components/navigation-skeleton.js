@@ -28,7 +28,10 @@ import {
 export default function NavigationSkeleton() {
   const { pending, pathname } = usePendingNavigation({
     shouldHandle: (from, to) => !(isTagPath(from) && isTagPath(to)),
-    hintFor: (anchor) => ({ hero: anchor.dataset.skelHero === "true" }),
+    hintFor: (anchor) => ({
+      shape: anchor.dataset.skelShape || "",
+      hero: anchor.dataset.skelHero === "true",
+    }),
   });
 
   if (!pending || normalizePath(pathname) !== pending.from) return null;

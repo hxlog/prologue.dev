@@ -3,6 +3,7 @@ import PostGrid from "../../components/post-grid";
 import RouteTransition from "../../components/route-transition";
 import { tagLabel } from "../../../data/tagLabels";
 import { readingTimeLabel } from "../../lib/date";
+import { shapeForPost } from "../../lib/post-shapes";
 
 /**
  * Shared archive layout for /blog and /tags/[...slug].
@@ -29,6 +30,7 @@ export default function PostsLayout({
       publishDate: post.publishDate,
       tags: post.tags || [],
       readingTime: readingTimeLabel(post.readingTime),
+      skeletonShape: shapeForPost(post),
     }));
 
   return (

@@ -2,7 +2,7 @@
 
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 
-import { Line } from "./route-skeleton";
+import { Line } from "./skeleton-primitives";
 
 /**
  * Immediate shell for a lazily-loaded dialog panel.

@@ -8,6 +8,7 @@ import PageTransition from "../components/page-transition";
 import RouteTransition from "../components/route-transition";
 import { getSortedTags } from "../lib/tag-counts";
 import { readingTimeLabel } from "../lib/date";
+import { shapeForPost } from "../lib/post-shapes";
 import { buildMetadata, siteImage } from "../lib/seo";
 
 /* Static export (Next 16 output: "export").
@@ -32,6 +33,7 @@ export default function Home() {
       tags: post.tags,
       publishDate: post.publishDate,
       readingTime: readingTimeLabel(post.readingTime),
+      skeletonShape: shapeForPost(post),
     }));
 
   // Top-3 tags by post count (sortedTags desc); fewer if the taxonomy is small.

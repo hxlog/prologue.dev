@@ -205,6 +205,10 @@ async function applyStarterTemplate(worktreeRoot) {
     path.join(worktreeRoot, "scripts", "build-search-index.mjs")
   );
   copyFile(
+    path.join(ROOT, "scripts", "build-post-shapes.mjs"),
+    path.join(worktreeRoot, "scripts", "build-post-shapes.mjs")
+  );
+  copyFile(
     path.join(ROOT, "scripts", "build-image-variants.mjs"),
     path.join(worktreeRoot, "scripts", "build-image-variants.mjs")
   );

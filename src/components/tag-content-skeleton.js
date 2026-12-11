@@ -1,6 +1,6 @@
 "use client";
 
-import { CardSkeleton } from "./loading/route-skeleton";
+import { CardSkeleton } from "./loading/skeleton-primitives";
 import { useTagPending } from "./tag-pending";
 
 // One page of cards (PostGrid's PAGE_SIZE). The real tag count is known from

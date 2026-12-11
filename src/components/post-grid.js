@@ -33,6 +33,7 @@ export default function PostGrid({ posts, className = "" }) {
                 publishDate={post.publishDate || post.date}
                 tags={post.tags}
                 readingTime={post.readingTime}
+                skeletonShape={post.skeletonShape}
               />
             ))}
           </div>

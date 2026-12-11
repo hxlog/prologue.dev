@@ -25,7 +25,9 @@ export default function Card({
   publishDate,
   tags,
   readingTime,
+  skeletonShape = "",
 }) {
+  const hasCover = skeletonShape.startsWith("h");
   return (
     <article className="card card-interactive card-spotlight group relative flex flex-col p-5">
       <div className="flex items-center gap-2 text-xs text-faint">
@@ -41,6 +43,8 @@ export default function Card({
       <h3 className="card-title mt-2.5 text-lg font-semibold leading-7 tracking-tight text-foreground transition-colors duration-(--duration-fast)">
         <Link
           href={slug}
+          data-skel-shape={skeletonShape || undefined}
+          data-skel-hero={hasCover ? "true" : undefined}
           className="after:absolute after:inset-0 after:content-['']"
         >
           {title}

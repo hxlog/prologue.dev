@@ -18,6 +18,7 @@ function run(args) {
 
 run(["scripts/build-api-catalog.mjs"]);
 run(["scripts/build-search-index.mjs"]);
+run(["scripts/build-post-shapes.mjs"]);
 run(["scripts/build-image-variants.mjs"]);
 run(["scripts/build-projects.mjs"]);
 run(["scripts/build-og-images.mjs"]);

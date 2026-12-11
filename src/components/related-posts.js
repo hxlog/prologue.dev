@@ -1,6 +1,7 @@
 import Card from "./card";
 import { getRelatedPosts } from "../lib/related";
 import { readingTimeLabel } from "../lib/date";
+import { shapeForPost } from "../lib/post-shapes";
 
 /**
  * "相关推荐" — 4 related posts as cards (danarnoux-style 2×2 grid),
@@ -32,6 +33,7 @@ export default function RelatedPosts({ post, allPosts, excludeSlugs = [] }) {
             publishDate={relatedPost.publishDate}
             tags={relatedPost.tags}
             readingTime={readingTimeLabel(relatedPost.readingTime)}
+            skeletonShape={shapeForPost(relatedPost)}
           />
         ))}
       </div>
