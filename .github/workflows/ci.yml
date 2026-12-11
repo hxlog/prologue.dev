@@ -116,6 +116,12 @@ jobs:
       - name: Verify export output
         run: node scripts/verify-export.mjs
 
+      # The Worker is the only runtime, and the e2e job runs next start (no
+      # Worker). This exercises worker/index.js against out/ with a fake ASSETS
+      # binding: markdown negotiation, 404 policy, /search CORS + limits, /mcp.
+      - name: Worker integration tests
+        run: node scripts/test-worker.mjs
+
       - name: Performance budget (initial JS/CSS/HTML)
         run: yarn budget:export
 

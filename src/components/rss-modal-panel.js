@@ -62,6 +62,17 @@ export default function RssModalPanel({ open, onClose }) {
         ))}
       </ul>
 
+      {/* The "已复制 ✓" badge is a visual-only state change; this live region
+          announces the result to assistive tech without moving focus
+          (WCAG 4.1.3). It stays mounted so a change is actually announced. */}
+      <p className="sr-only" role="status" aria-live="polite">
+        {state === "copied" && copiedKey
+          ? FEEDS.find((feed) => feed.key === copiedKey)?.copied || "已复制"
+          : state === "error"
+            ? "复制失败，请手动复制"
+            : ""}
+      </p>
+
       {state === "error" && (
         <p className="mt-3 text-xs text-secondary">
           浏览器拒绝了自动复制，请手动复制上方地址。

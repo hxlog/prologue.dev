@@ -382,6 +382,15 @@ for (const f of html) {
   // the old query URL, so only assert on the meta tag itself.
   const ogMeta = body.match(/property="og:image" content="([^"]+)"/);
   if (ogMeta && ogMeta[1].includes("/og?")) failures.push("og:image still points at dynamic /og?: " + f);
+  // Every advertised card must exist on disk. The key sanitizer used to truncate
+  // a finished key, so metadata pointed at /og/<key>-bac.png while the generator
+  // wrote <key>-backtest.png (two live posts 404'd); a prefix check missed it.
+  if (ogMeta) {
+    const cardPath = ogMeta[1].replace(/^https?:\/\/[^/]+/i, "").split("?")[0].split("#")[0];
+    if (cardPath.startsWith("/og/")) {
+      ok(existsSync(join(OUT, cardPath.replace(/^\/+/, ""))), "og:image missing from export: " + cardPath + " (" + f + ")");
+    }
+  }
   const stylesheets = new Set();
   for (const match of body.matchAll(/<link\b[^>]*>/gi)) {
     const tag = match[0];

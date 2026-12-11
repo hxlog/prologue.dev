@@ -160,7 +160,10 @@ test.describe("static export artifacts", () => {
     const manifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
     expect(typeof manifest.version).toBe("string");
     expect(manifest.precache.length).toBeGreaterThan(0);
-    expect(manifest.precache.some((url) => url.endsWith(".css"))).toBe(true);
+    // No stylesheet assertion: experimental.inlineCss puts every rule inside the
+    // HTML, so the export links no CSS file and the precache is JS-only. The
+    // previous assertion was written before inlineCss and could only pass by
+    // accident (the test skips when out/ is absent, which is the CI case).
     expect(manifest.precache.some((url) => url.endsWith(".js"))).toBe(true);
     for (const url of manifest.precache) {
       expect(url.startsWith("/")).toBe(true);

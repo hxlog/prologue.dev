@@ -23,13 +23,13 @@ export default function Articles({ articles, topTags = [] }) {
   const [visible, setVisible] = useState(PAGE_SIZE);
 
   const featuredArticles = useMemo(
-    () => articles.filter((a) => a.featured && !a.draft),
+    () => articles.filter((a) => a.featured),
     [articles]
   );
 
   const latestArticles = useMemo(() => {
     const featuredSlugs = new Set(featuredArticles.map((a) => a.slug));
-    return articles.filter((a) => !a.draft && !featuredSlugs.has(a.slug));
+    return articles.filter((a) => !featuredSlugs.has(a.slug));
   }, [articles, featuredArticles]);
 
   const tagArticlesByTag = useMemo(

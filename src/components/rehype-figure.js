@@ -124,6 +124,9 @@ function hasOnlyImages({ children }) {
 	return children.every((child) => child.tagName === "img" || whitespace(child));
 }
 
+// An image joins a <figure> only when it carries alt text (the caption source).
+// Wrapping every image recursed: the visitor replaces the node with a figure
+// whose child is a new <img>, and the traversal then visits that child again.
 function isImageWithAlt({ tagName, properties }) {
 	return tagName === "img" && Boolean(properties.alt) && Boolean(properties.src);
 }

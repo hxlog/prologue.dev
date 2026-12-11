@@ -139,13 +139,16 @@ export default function Lightbox() {
     if (!source) return;
     restoreRef.current = null;
     if (!source.isConnected) return;
-    /* Removing tabindex *after* focusing would make the element unfocusable
-       again and the browser drops focus to <body>; drop it on blur instead. */
-    source.setAttribute("tabindex", "-1");
-    source.focus({ preventScroll: true });
-    source.addEventListener(
+    /* Return focus to the element the reader actually activated: the figure
+       button (keyboard path), not the inner image. Removing tabindex *after*
+       focusing would make the element unfocusable again and the browser drops
+       focus to <body>; drop it on blur instead. */
+    const target = source.closest("button.lightbox-trigger") || source;
+    target.setAttribute("tabindex", "-1");
+    target.focus({ preventScroll: true });
+    target.addEventListener(
       "blur",
-      () => source.removeAttribute("tabindex"),
+      () => target.removeAttribute("tabindex"),
       { once: true }
     );
   }, [session]);
@@ -164,7 +167,12 @@ export default function Lightbox() {
       }
       const target = event.target;
       if (!(target instanceof Element)) return;
-      const img = target.closest("img.lightbox-image");
+      // The figure button is the keyboard path (WCAG 2.1.1): activating it
+      // dispatches the click on the button, not on the nested <img>, so resolve
+      // the image through the trigger before giving up.
+      const img =
+        target.closest("img.lightbox-image") ||
+        target.closest("button.lightbox-trigger")?.querySelector("img.lightbox-image");
       if (!img || !img.closest("main")) return;
       /* A linked image keeps its link: the reader asked for the link. */
       if (img.closest("a")) return;

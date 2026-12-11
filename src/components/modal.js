@@ -38,11 +38,14 @@ export default function Modal({ open, onClose, title, children }) {
             <TransitionChild
               as={Fragment}
               enter="ease-out duration-(--duration-fast)"
-              enterFrom="opacity-0 scale-95 translate-y-2"
+              /* Reduced motion keeps the fade (opacity is not vestibular) and
+                 drops the scale/rise, which media queries cannot reach through
+                 Headless UI's transition state — hence explicit variants. */
+              enterFrom="opacity-0 scale-95 translate-y-2 motion-reduce:scale-100 motion-reduce:translate-y-0"
               enterTo="opacity-100 scale-100 translate-y-0"
               leave="ease-in duration-150"
               leaveFrom="opacity-100 scale-100 translate-y-0"
-              leaveTo="opacity-0 scale-95 translate-y-2"
+              leaveTo="opacity-0 scale-95 translate-y-2 motion-reduce:scale-100 motion-reduce:translate-y-0"
             >
               <DialogPanel className="modal-panel w-full max-w-md p-6">
                 <div className="flex items-start justify-between gap-4">

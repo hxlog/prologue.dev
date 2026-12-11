@@ -27,33 +27,42 @@ export const OG_DEFAULT_KEY = "default";
 export const OG_PUBLIC_DIR = "/og";
 
 /**
+ * Keys become file names, and the whole key must stay within one budget:
+ * `ogImagePath()` used to re-run this sanitiser over a finished key, so a
+ * `post-` key of 105 characters was truncated to 100 and the metadata pointed at
+ * a card file the generator never wrote (two live posts 404'd). The budget now
+ * applies to the FINISHED key, which is why every builder subtracts its prefix.
+ */
+export const OG_KEY_MAX_LENGTH = 100;
+
+/**
  * A key becomes a file name and a URL segment, so it is restricted to
  * lowercase ASCII with dots/underscores/hyphens: no spaces, no CJK, no slashes.
  */
-export function sanitizeOgKeyPart(value) {
+export function sanitizeOgKeyPart(value, maxLength = OG_KEY_MAX_LENGTH) {
   const cleaned = String(value ?? "")
     .normalize("NFKD")
     .toLowerCase()
     .replace(/[^a-z0-9._-]+/g, "-")
     .replace(/-{2,}/g, "-")
     .replace(/^[-.]+|[-.]+$/g, "")
-    .slice(0, 100);
+    .slice(0, maxLength);
   return cleaned || "untitled";
 }
 
 /** `post-<slugAsParams>` — the post's canonical catch-all slug. */
 export function ogKeyForPost(slugAsParams) {
-  return `post-${sanitizeOgKeyPart(slugAsParams)}`;
+  return `post-${sanitizeOgKeyPart(slugAsParams, OG_KEY_MAX_LENGTH - 5)}`;
 }
 
 /** `tag-<english-slug>` (tag URLs are already ASCII, see data/tagLabels.js). */
 export function ogKeyForTag(tagSlug) {
-  return `tag-${sanitizeOgKeyPart(tagSlug)}`;
+  return `tag-${sanitizeOgKeyPart(tagSlug, OG_KEY_MAX_LENGTH - 4)}`;
 }
 
 /** `page-<name>` — a markdown page (`about`) or a fixed app page (`ui`). */
 export function ogKeyForPage(name) {
-  return `page-${sanitizeOgKeyPart(name)}`;
+  return `page-${sanitizeOgKeyPart(name, OG_KEY_MAX_LENGTH - 5)}`;
 }
 
 /**
@@ -100,7 +109,10 @@ export function ogKeyForPath(pathname) {
 
 /** Site-relative path of a card, without the cache-busting query. */
 export function ogImagePath(key) {
-  return `${OG_PUBLIC_DIR}/${sanitizeOgKeyPart(key)}.png`;
+  // Never re-sanitise a key that a builder already produced: sanitising is a
+  // one-way normalisation, and running it twice truncated long keys. An invalid
+  // key falls back to the default card instead of pointing at a missing file.
+  return `${OG_PUBLIC_DIR}/${isValidOgKey(key) ? key : OG_DEFAULT_KEY}.png`;
 }
 
 /**
@@ -117,7 +129,7 @@ export function isValidOgKey(key) {
   return (
     typeof key === "string" &&
     key.length > 0 &&
-    key.length <= 120 &&
+    key.length <= OG_KEY_MAX_LENGTH &&
     /^[a-z0-9][a-z0-9._-]*$/.test(key)
   );
 }

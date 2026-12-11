@@ -29,6 +29,12 @@ export default function EmailModalPanel({ open, onClose }) {
         </button>
       </div>
 
+      {/* The badge change is visual-only; announce it for assistive tech
+          (WCAG 4.1.3) without stealing focus from the button. */}
+      <p className="sr-only" role="status" aria-live="polite">
+        {state === "copied" ? "已复制邮箱地址" : state === "error" ? "复制失败，请手动复制" : ""}
+      </p>
+
       {state === "error" && (
         <p className="mt-2 text-xs text-secondary">
           浏览器拒绝了自动复制，请长按/选中上方邮箱手动复制。

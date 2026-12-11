@@ -164,28 +164,31 @@ export default function SearchDialogPanel({ open, onClose }) {
     [close, router]
   );
 
-  /* The keyboard cursor indexes the rendered order, which is the grouped list
-     below, not the raw relevance array `results`. `sortResults` reorders it
-     (date mode) and the groups re-bucket it (article -> page -> tag), so
-     `results[active]` would open a different row than the highlighted one. */
+  /* The keyboard cursor indexes the RENDERED order: article rows first, then
+     pages, then tags. `sortResults` reorders by relevance/date and the groups
+     re-bucket it, so neither `results[active]` nor `sorted[active]` is the row
+     under the cursor — indexing either one opened a different result than the
+     highlighted one. Everything below (arrows, Enter, the highlighted row) reads
+     `ordered`. */
   const sorted = sortResults(results, sortMode);
+  const posts = sorted.filter((result) => result.type === "post");
+  const pages = sorted.filter((result) => result.type === "page");
+  const tagPages = sorted.filter((result) => result.type === "tag");
+  const ordered = [...posts, ...pages, ...tagPages];
 
   const onInputKeyDown = (event) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setActive((current) => Math.min(current + 1, Math.max(0, sorted.length - 1)));
+      setActive((current) => Math.min(current + 1, Math.max(0, ordered.length - 1)));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setActive((current) => Math.max(current - 1, 0));
     } else if (event.key === "Enter") {
       event.preventDefault();
-      go(sorted[active]);
+      go(ordered[Math.min(active, Math.max(0, ordered.length - 1))]);
     }
   };
 
-  const posts = sorted.filter((result) => result.type === "post");
-  const pages = sorted.filter((result) => result.type === "page");
-  const tagPages = sorted.filter((result) => result.type === "tag");
   const loading = status === "loading";
   const showSkeleton = loading && results.length === 0;
 

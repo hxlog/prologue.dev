@@ -101,8 +101,16 @@ export function defaultOgImage(title = siteMetadata.siteName, params = {}) {
  */
 function resolveOgCard(image, path) {
   const marked = OG_CARD_IMAGES.get(image);
-  if (!marked) return image;
-  return { ...image, url: ogImageUrlForKey(marked.key || ogKeyForPath(path)) };
+  if (marked) {
+    return { ...image, url: ogImageUrlForKey(marked.key || ogKeyForPath(path)) };
+  }
+  // Social crawlers (X, Facebook, LinkedIn, Slack) do not decode AVIF, so an
+  // AVIF cover previews as "no image". Fall back to the pre-rendered PNG card
+  // for that route instead of passing the cover through.
+  if (/\.avif(?:[?#]|$)/i.test(String(image?.url || ""))) {
+    return defaultOgImage(undefined, { key: ogKeyForPath(path) });
+  }
+  return image;
 }
 
 /**

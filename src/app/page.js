@@ -22,12 +22,15 @@ import { buildMetadata, siteImage } from "../lib/seo";
 export default function Home() {
   // getPosts() re-reads when the content files change; copy before sorting,
   // since the array it returns is the shared snapshot.
+  // Drafts never reach the client: the whole article list is serialised into the
+  // RSC payload, so filtering in the browser (what Articles used to do) still
+  // shipped every draft's title, description, slug and tags to visitors.
   const posts = [...getPosts()]
+    .filter((post) => !post.draft)
     .sort((a, b) => compareDesc(new Date(a.publishDate), new Date(b.publishDate)))
     .map((post) => ({
       title: post.title,
       description: post.description,
-      draft: post.draft,
       featured: post.featured,
       slug: post.slug,
       tags: post.tags,

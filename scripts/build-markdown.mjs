@@ -149,7 +149,23 @@ function toMarkdown(html, rel) {
 
   const parts = [frontmatter.join("\n"), body];
   if (jsonLd.length > 0) {
-    parts.push("\u0060\u0060\u0060json\n" + jsonLd.join("\n") + "\n\u0060\u0060\u0060");
+    // A code fence is a machine-readable contract, so it must be valid JSON.
+    // Concatenating the documents produced "Additional text encountered after
+    // finished reading JSON" for readers (85 of 88 files); emitting them as a
+    // single object/array keeps the fence parseable and fails the export if a
+    // document is malformed.
+    const documents = jsonLd.map((raw) => {
+      try {
+        return JSON.parse(raw);
+      } catch (error) {
+        throw new Error("invalid JSON-LD in " + rel + ": " + error.message);
+      }
+    });
+    parts.push(
+      "\u0060\u0060\u0060json\n" +
+        JSON.stringify(documents.length === 1 ? documents[0] : documents, null, 2) +
+        "\n\u0060\u0060\u0060"
+    );
   }
   return parts.filter(Boolean).join("\n\n") + "\n";
 }

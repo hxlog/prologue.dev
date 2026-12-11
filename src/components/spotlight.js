@@ -65,7 +65,11 @@ export default function Spotlight() {
         return;
       }
 
-      if (card !== current) {
+      // Re-measure when the card changes OR when scroll/resize invalidated the
+      // cached rect. Checking only the card left rect null for the card already
+      // under the pointer, so the very next move returned early and the
+      // decoration froze until the pointer left and re-entered a card.
+      if (card !== current || !rect) {
         current = card;
         rect = card.getBoundingClientRect();
       }

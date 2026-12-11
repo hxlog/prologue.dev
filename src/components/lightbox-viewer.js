@@ -312,7 +312,12 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
     if (!stage) return undefined;
     const onWheel = (event) => {
       event.preventDefault();
-      zoomBy(event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
+      // Scale by the reported delta instead of one fixed step per event. A
+      // trackpad emits dozens of small deltas for one gesture and a wheel emits
+      // one large delta; a fixed 1.35x per event slammed 1x -> 4x in about five
+      // trackpad events. deltaMode normalises line/page units to pixels.
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 300 : 1;
+      zoomBy(Math.exp(-event.deltaY * unit * 0.0015));
     };
     stage.addEventListener("wheel", onWheel, { passive: false });
     return () => stage.removeEventListener("wheel", onWheel);

@@ -146,7 +146,11 @@ function collectCards() {
 
   const posts = getPosts().filter((post) => post.draft !== true);
   for (const post of posts) {
-    if (String(post.image || "").trim()) continue; // cover image wins
+    // A cover wins in metadata — except when the cover is AVIF, because social
+    // crawlers do not decode it and src/lib/seo.js falls back to this post's
+    // card. Without generating that card the og:image would 404.
+    const cover = String(post.image || "").trim();
+    if (cover && !/\.avif(?:[?#]|$)/i.test(cover)) continue;
     add({
       key: ogKeyForPost(post.slugAsParams),
       kind: "post",

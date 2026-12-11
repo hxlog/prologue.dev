@@ -9,7 +9,14 @@
  * host-independent rather than merely displayed in one zone here.
  */
 
-const longDate = new Intl.DateTimeFormat("zh-CN", { dateStyle: "long" });
+// timeZone is pinned for the same reason formatRailDate() pins it: a
+// date-only frontmatter value becomes a UTC-midnight instant, so formatting it
+// in the host zone renders the previous day west of UTC (TZ=America/Los_Angeles
+// turned 2023-01-01 into 2022年12月31日). The site's dates are Beijing dates.
+const longDate = new Intl.DateTimeFormat("zh-CN", {
+  dateStyle: "long",
+  timeZone: "Asia/Shanghai",
+});
 
 function toDate(dateLike) {
   return dateLike instanceof Date ? dateLike : new Date(dateLike);
