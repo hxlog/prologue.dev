@@ -39,6 +39,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import {
   mkdir,
@@ -255,6 +256,18 @@ function readPngSize(buffer) {
   return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
 }
 
+// The avatar is drawn on every card, so its content is part of the cache key:
+// replacing the site avatar must re-render the cards instead of leaving stale
+// screenshots of the old portrait.
+const avatarSource = path.join(
+  ROOT,
+  "public",
+  String(siteMetadata.avatar || "").replace(/^\/+/, "")
+);
+const AVATAR_DIGEST = existsSync(avatarSource)
+  ? createHash("sha1").update(readFileSync(avatarSource)).digest("hex").slice(0, 12)
+  : "missing";
+
 function cardHash(card) {
   return createHash("sha256")
     .update(
@@ -265,6 +278,7 @@ function cardHash(card) {
         date: card.date || "",
         read: card.read || "",
         tags: card.tags || [],
+        avatar: AVATAR_DIGEST,
       })
     )
     .digest("hex")

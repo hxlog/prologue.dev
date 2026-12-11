@@ -48,7 +48,10 @@ const siteMetadata = {
   siteRepo: "prologue.dev",
   repoid: "R_kgDOHl4HGg",
   categoryid: "DIC_kwDOHl4HGs4CP_Jc",
+  // One source for browser chrome: the files live in public/static/favicons and
+  // src/app carries no icon files, so changing these two paths is the only edit.
   favicon: "/static/favicons/favicon.ico",
+  appleIcon: "/static/favicons/apple-touch-icon.png",
   avatar: "/static/favicons/avatar.png",
   cover: "/static/favicons/cover.png",
   email: "xingyuliu@outlook.sg",

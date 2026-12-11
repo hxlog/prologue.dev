@@ -191,7 +191,10 @@
   --gradient-brand: linear-gradient(120deg, #c9cdf5, #e6f4fb 46%, #f7d4e6);
   /* Text gradients are display-size only (3:1 is enough), but they still use
      the two inks rather than the pastels or the headline washes out. */
-  --gradient-brand-text: linear-gradient(120deg, #6a6fcd, #b85680);
+  /* The text gradient is body-size type (navbar wordmark, tag header), so it
+     must clear 4.5:1. The plain accent/secondary pair measured 4.15/4.23 on the
+     page background; the *-strong inks are the same hues at 5.04/5.01. */
+  --gradient-brand-text: linear-gradient(120deg, var(--accent-strong), var(--secondary-strong));
 
   --nav-height: 3.5rem;
   color-scheme: light;
@@ -1533,7 +1536,9 @@ html:not(.theme-vt)::view-transition-old(root) {
   --tw-prose-lead: var(--muted);
   --tw-prose-links: var(--accent);
   --tw-prose-bold: var(--foreground);
-  --tw-prose-counters: var(--secondary);
+  /* List markers are text-sized; --secondary (4.23) misses AA, --secondary-strong
+     is the same hue at 5.01 on --background. */
+  --tw-prose-counters: var(--secondary-strong);
   --tw-prose-bullets: var(--border-strong);
   --tw-prose-hr: var(--border);
   --tw-prose-quotes: var(--foreground);
@@ -2340,7 +2345,9 @@ html.dark .shiki span {
 .search-result-snippet mark {
   padding-inline: 1px;
   border-radius: 2px;
-  background: color-mix(in srgb, var(--accent-pastel) 46%, transparent);
+  /* 46% pastel under --accent-strong measured 4.40 (AA is 4.5); 34% keeps the
+     same ink and hue while the highlight clears it at 4.64. */
+  background: color-mix(in srgb, var(--accent-pastel) 34%, transparent);
   color: var(--accent-strong);
 }
 .search-result-meta {

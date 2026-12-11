@@ -43,7 +43,10 @@ const siteMetadata = {
   // then copy both IDs from https://giscus.app. Leave them as-is to disable.
   repoid: "REPLACE_WITH_GISCUS_REPO_ID",
   categoryid: "REPLACE_WITH_GISCUS_CATEGORY_ID",
-  favicon: "/favicon.svg",
+  // Icons live under public/static/favicons; src/app has no icon files, so a
+  // starter changes its icon by replacing these files, not by editing code.
+  favicon: "/static/favicons/favicon.svg",
+  appleIcon: "",
   avatar: "/static/favicons/avatar-template.svg",
   cover: "/static/favicons/cover-template.svg",
   email: "hello@example.com",

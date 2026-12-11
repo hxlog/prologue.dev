@@ -57,6 +57,13 @@ export const metadata = {
     template: `%s - ${SITE_NAME}`,
   },
   description: siteMetadata.description,
+  // Icons come from data + public, not from src/app file conventions (which
+  // shipped three copies and made a data edit affect only the feed icon).
+  icons: {
+    icon: siteMetadata.favicon,
+    shortcut: siteMetadata.favicon,
+    ...(siteMetadata.appleIcon ? { apple: siteMetadata.appleIcon } : {}),
+  },
   robots: DEFAULT_ROBOTS,
   alternates: {
     types: FEED_TYPES,

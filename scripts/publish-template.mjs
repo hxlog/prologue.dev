@@ -167,6 +167,11 @@ async function applyStarterTemplate(worktreeRoot) {
   // Remove maintainer-only files from the published template repo.
   rmSync(path.join(worktreeRoot, "template"), { recursive: true, force: true });
   rmSync(path.join(worktreeRoot, "docs"), { recursive: true, force: true });
+  // Agent-facing maintainer docs. They describe this deployment (AI Search URL,
+  // agent endpoints, private runbook) and were shipped verbatim until the 2026-12
+  // audit found them in the public template repository.
+  rmSync(path.join(worktreeRoot, "CLAUDE.md"), { force: true });
+  rmSync(path.join(worktreeRoot, "AGENTS.md"), { force: true });
   rmSync(path.join(worktreeRoot, ".idea"), { recursive: true, force: true });
   // Obsidian vault state must never reach the public template: it can carry
   // plugin data and, with plugins like Livesync, credentials.
@@ -366,6 +371,13 @@ jobs:
     path.join(TEMPLATE_ROOT, "data", "sitemetadata.js"),
     path.join(worktreeRoot, "data", "sitemetadata.js")
   );
+  // Ship the starter's empty search backend. The maintainer's file holds the
+  // AI Search endpoint; without this copy a clone inherits it and the public
+  // template leaks the (search-only) backend URL.
+  copyFile(
+    path.join(TEMPLATE_ROOT, "data", "worker-config.js"),
+    path.join(worktreeRoot, "data", "worker-config.js")
+  );
   copyFile(
     path.join(TEMPLATE_ROOT, "data", "headerNavLinks.js"),
     path.join(worktreeRoot, "data", "headerNavLinks.js")
@@ -426,8 +438,13 @@ function patchStarterPackageJson(worktreeRoot) {
 }
 
 function commitSnapshot(cwd) {
-  // Branch from current HEAD (prologue master tip) so history stays linear like the old starter flow.
-  git(["checkout", "-B", "template-publish"], { cwd });
+  // ORPHAN, not a normal branch. "checkout -B" made the snapshot commit a child
+  // of the blog's HEAD, so the public template repository carried the blog's
+  // entire git history and every deleted post/personal asset stayed recoverable
+  // from it. An orphan checkout has no parent; the force-push then replaces the
+  // remote branch with a single root commit. The unique name avoids colliding
+  // with a leftover local branch from a previous run.
+  git(["checkout", "--orphan", "template-snapshot-" + Date.now()], { cwd });
   git(["add", "-A"], { cwd });
   const check = spawnSync("git", ["diff", "--cached", "--quiet"], { cwd, encoding: "utf8" });
   if (check.status === 0) {
