@@ -1,4 +1,4 @@
-import { IMAGE_VARIANTS } from "../../data/image-variants.js";
+import { IMAGE_VARIANTS } from "../../generated/image-variants.js";
 
 /**
  * AVIF-first <picture> replacement for next/image on the fully static site.
@@ -6,7 +6,7 @@ import { IMAGE_VARIANTS } from "../../data/image-variants.js";
  * scripts/build-image-variants.mjs writes, per referenced bitmap:
  *   public/static/variants/<hash>-<width>.avif   (image/avif, q60)
  *   public/static/variants/<hash>-<width>.webp   (image/webp, q80)
- * plus data/image-variants.js. This component turns that manifest into
+ * plus generated/image-variants.js. This component turns that manifest into
  *
  *   <picture>
  *     <source type="image/avif" srcset="..." sizes="...">

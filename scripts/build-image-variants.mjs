@@ -16,7 +16,7 @@ import sharp from "sharp";
  *   public/static/variants/<hash>-<width>.avif   (q60, effort 4)
  *   public/static/variants/<hash>-<width>.webp   (q80, effort 4)
  *
- * and data/image-variants.js, which <ResponsiveImage> turns into
+ * and generated/image-variants.js, which <ResponsiveImage> turns into
  * <picture><source type="image/avif"><source type="image/webp"><img></picture>.
  * Nothing is encoded at request time. Variants are content-hashed too, so a
  * changed source gets a new filename and can be cached immutably.
@@ -33,7 +33,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const PUBLIC = path.join(ROOT, "public");
 const VARIANTS = path.join(PUBLIC, "static", "variants");
-const MANIFEST = path.join(ROOT, "data", "image-variants.js");
+const MANIFEST = path.join(ROOT, "generated", "image-variants.js");
 const BITMAP = /\.(avif|webp|png|jpe?g)$/i;
 const STATIC_RE = /\/static\/(?:[A-Za-z0-9._~!$&'()*+,;=:@%/-]+)\.(?:avif|webp|png|jpe?g|gif|svg)/gi;
 const CONTENT_WIDTHS = [480, 720, 1080, 1440, 1920, 2048];
@@ -103,6 +103,7 @@ try {
 
 const encoderUnchanged = previousEncoder === ENCODER;
 mkdirSync(VARIANTS, { recursive: true });
+mkdirSync(path.join(ROOT, "generated"), { recursive: true });
 const manifest = {};
 const wantedFiles = new Set();
 const jobs = [];

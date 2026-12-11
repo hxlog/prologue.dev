@@ -51,9 +51,9 @@ jobs:
             public/static/source
             public/static/opt
             public/og
-            data/image-variants.js
-            data/og-manifest.js
-            data/image-sources.js
+            generated/image-variants.js
+            generated/og-manifest.js
+            generated/image-sources.js
           key: ${{ runner.os }}-assets-${{ hashFiles('public/static/**', 'data/content/**', 'assets/og/**', 'scripts/build-image-variants.mjs', 'scripts/build-og-images.mjs', 'scripts/build-search-index.mjs') }}
           restore-keys: |
             ${{ runner.os }}-assets-
@@ -103,9 +103,9 @@ jobs:
             public/static/source
             public/static/opt
             public/og
-            data/image-variants.js
-            data/og-manifest.js
-            data/image-sources.js
+            generated/image-variants.js
+            generated/og-manifest.js
+            generated/image-sources.js
           key: ${{ runner.os }}-assets-${{ hashFiles('public/static/**', 'data/content/**', 'assets/og/**', 'scripts/build-image-variants.mjs', 'scripts/build-og-images.mjs', 'scripts/build-search-index.mjs') }}
           restore-keys: |
             ${{ runner.os }}-assets-
@@ -164,9 +164,9 @@ jobs:
             public/static/source
             public/static/opt
             public/og
-            data/image-variants.js
-            data/og-manifest.js
-            data/image-sources.js
+            generated/image-variants.js
+            generated/og-manifest.js
+            generated/image-sources.js
           key: ${{ runner.os }}-assets-${{ hashFiles('public/static/**', 'data/content/**', 'assets/og/**', 'scripts/build-image-variants.mjs', 'scripts/build-og-images.mjs', 'scripts/build-search-index.mjs') }}
           restore-keys: |
             ${{ runner.os }}-assets-

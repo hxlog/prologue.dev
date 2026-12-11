@@ -5,7 +5,7 @@ import ResponsiveImage from "../../../components/responsive-image";
 import { getPosts } from "../../../lib/content";
 import { getCachedPost, getCachedPosts } from "../../../lib/content/cached";
 import siteMetadata from "../../../../data/sitemetadata";
-import { IMAGE_SIZES } from "../../../../data/image-sizes.js";
+import { IMAGE_SIZES } from "../../../../generated/image-sizes.js";
 import ScrollTopAndComment from "../../../components/scroll";
 import TableofContent from "../../../components/toc";
 import AboutMe from "../../../components/aboutme";

@@ -159,7 +159,7 @@ The file is served directly at `/static/images/<file>`, so the same path works
 in the page, the lightbox and the RSS feed — there is no second form to keep in
 sync. On every build, `scripts/build-image-variants.mjs` reads the referenced
 bitmaps, writes WebP thumbnails under `public/static/variants/**` (gitignored)
-and `data/image-variants.js`; `next/image` uses a custom loader so the page
+and `generated/image-variants.js`; `next/image` uses a custom loader so the page
 downloads the generated thumbnail, while the lightbox upgrades to the authored
 original and exposes a download button. The one place the path does not resolve
 is Obsidian's own preview, for the reason in

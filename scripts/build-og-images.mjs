@@ -26,10 +26,10 @@
  *   node scripts/build-og-images.mjs --dry-run
  *
  * Idempotent: a card is skipped when its input hash (version + title/date/read/
- * tags/kind) matches `data/og-manifest.js` and its PNG exists. A full run also
+ * tags/kind) matches `generated/og-manifest.js` and its PNG exists. A full run also
  * prunes `public/og/*.png` files whose key is no longer in the manifest.
  *
- * `data/og-manifest.js` is a build artifact (not imported by the app); it is
+ * `generated/og-manifest.js` is a build artifact (not imported by the app); it is
  * what makes the per-card skip decision possible and records what was rendered.
  *
  * The card renderer lives in `src/lib/og/render.js` as JSX. Plain Node cannot
@@ -74,8 +74,8 @@ process.chdir(ROOT);
 
 const RENDER_SOURCE = path.join(ROOT, "src", "lib", "og", "render.js");
 const PUBLIC_OG_DIR = path.join(ROOT, "public", "og");
-const MANIFEST_PATH = path.join(ROOT, "data", "og-manifest.js");
-const MANIFEST_REL = "data/og-manifest.js";
+const MANIFEST_PATH = path.join(ROOT, "generated", "og-manifest.js");
+const MANIFEST_REL = "generated/og-manifest.js";
 
 // ---------------------------------------------------------------------------
 // CLI

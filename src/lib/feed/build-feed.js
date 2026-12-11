@@ -2,7 +2,7 @@ import { Feed } from "feed";
 import { compareDesc } from "date-fns";
 import siteMetadata from "../../../data/sitemetadata";
 import { tagLabel } from "../../../data/tagLabels";
-import { IMAGE_SIZES } from "../../../data/image-sizes.js";
+import { IMAGE_SIZES } from "../../../generated/image-sizes.js";
 import { getCachedPost, getCachedPosts } from "../content/cached";
 import { buildFeedContent } from "./content";
 import { absolutize, postUrl, siteUrl } from "./urls";

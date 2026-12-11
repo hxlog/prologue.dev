@@ -2,7 +2,7 @@ import { visit } from "unist-util-visit";
 import { whitespace } from "hast-util-whitespace";
 import { remove } from "unist-util-remove";
 import { h } from "hastscript";
-import { IMAGE_SIZES } from "../../data/image-sizes.js";
+import { IMAGE_SIZES } from "../../generated/image-sizes.js";
 
 /**
  * Post images: figure wrapper, lightbox classes, and REAL intrinsic dimensions.

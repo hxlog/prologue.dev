@@ -36,7 +36,7 @@ ok(existsSync(join(OUT, "robots.txt")), "out/robots.txt missing");
 // so a transcoded variant silently replaces the animation with a still
 // (a 268-frame WebP became a 1-frame image before this was guarded).
 {
-  const manifestUrl = pathToFileURL(join(process.cwd(), "data", "image-variants.js")).href;
+  const manifestUrl = pathToFileURL(join(process.cwd(), "generated", "image-variants.js")).href;
   const manifest = await import(manifestUrl);
   const animated = new Set(manifest.IMAGE_VARIANTS_ANIMATED || []);
   const flattened = Object.keys(manifest.IMAGE_VARIANTS || {}).filter((src) => animated.has(src));

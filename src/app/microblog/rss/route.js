@@ -1,6 +1,6 @@
 import { Feed } from "feed";
 import siteMetadata from "../../../../data/sitemetadata";
-import { IMAGE_SIZES } from "../../../../data/image-sizes.js";
+import { IMAGE_SIZES } from "../../../../generated/image-sizes.js";
 import { getMicroblog, entryToHtml } from "../../../lib/microblog";
 import { finalizeRss } from "../../../lib/feed/finalize";
 
