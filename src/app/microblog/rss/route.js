@@ -52,7 +52,7 @@ export async function GET() {
     copyright: siteMetadata.copyright,
     // The feed's `updated` only has to be at least as new as its newest entry,
     // and the newest entry's date is right there. Falling back to "now" would
-    // be a synchronous clock read, which Cache Components refuses to prerender
+    // be a synchronous clock read frozen at build time, which is not content-derived
     // (the microblog has no entries only in a fresh template; then `updated`
     // is simply omitted, which RSS 2.0 allows).
     updated: entries[0] ? new Date(entries[0].date) : undefined,

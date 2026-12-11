@@ -16,8 +16,8 @@ export const dynamic = "force-static";
  * Sitemap.
  *
  * The content URLs carry real per-post dates. The static routes and tag pages
- * used to carry `new Date()` — a synchronous clock read, which Cache Components
- * refuses to prerender, and which was also useless: every run stamped every
+ * used to carry `new Date()` — a synchronous clock read that froze at build time,
+ * and which was also useless: every run stamped every
  * static route with "today", so the value said nothing about when the page
  * actually changed.
  *

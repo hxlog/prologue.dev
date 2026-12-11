@@ -37,8 +37,8 @@ export const metadata = buildMetadata({
   search: { type: "page", frontmatter: { title: UI.title, description: UI.description } },
 });
 
-/* Cache Components gates (Next 16.4) — same contract as the other static pages:
-   the shell must resolve synchronously and stay prerendered. */
+/* Static export (output: "export") — same contract as the other pages: the
+   shell must resolve synchronously and stay prerendered at build time. */
 
 const NAV = [
   { id: "colors", label: "颜色" },

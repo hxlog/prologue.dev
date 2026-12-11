@@ -129,6 +129,12 @@ export const copy = {
   footer: {
     zhihu: "知乎",
   },
+  notFound: {
+    title: "页面不存在",
+    description: "这个地址没有对应的内容，可能已经改名、被移动或从未存在过。",
+    home: "返回首页",
+    archive: "查看归档",
+  },
   microblog: {
     title: "微博",
     rssTitle: "微博 RSS",

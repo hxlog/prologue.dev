@@ -59,14 +59,10 @@ export function generateStaticParams() {
  * so the data is awaited directly and the real content is in the HTML (no
  * server streaming, no Suspense fallback that only JS could replace).
  */
-/* Cache Components gates (Next 16.4).
-   - instant = true: assert that a navigation into this route paints UI
-     immediately. Validation runs in development and names the component that
-     would block it; the build is unaffected.
-   - ensureStatic = "shell": the App Shell for this route must stay prerendered
-     at build time. It is a ratchet against a later change quietly turning the
-     route request-rendered — the failure mode is a build error, not a slow
-     page nobody measures. */
+/* Static export (Next 16 output: "export").
+   Every route is prerendered at build; `dynamic = "force-static"` documents
+   that contract and fails the build if a later change reaches for a
+   request-time API (cookies/headers/ISR) that export mode cannot support. */
 
 export default function PagePage({ params }) {
   return (

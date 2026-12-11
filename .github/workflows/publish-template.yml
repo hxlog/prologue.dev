@@ -8,6 +8,13 @@ on:
 permissions:
   contents: read
 
+# Two force-pushes to the template repo must never race: the newer snapshot
+# would overwrite the older one mid-flight and leave the remote branch pointing
+# at a half-built tree. Queue runs instead of cancelling them.
+concurrency:
+  group: publish-template-master
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
