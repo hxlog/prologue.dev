@@ -66,6 +66,22 @@ test.describe("layout-aware loading", () => {
     expect(fillsWidth || fillsHeight).toBe(true);
   });
 
+  test("lightbox fit stays inside a phone stage", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(POST);
+    await page.locator(".lightbox-trigger").first().click();
+    await page.locator(".lightbox-media").first().waitFor({ state: "visible" });
+    await page.waitForTimeout(900);
+    const data = await page.evaluate(() => {
+      const stage = document.querySelector(".lightbox-stage").getBoundingClientRect();
+      const img = document.querySelector(".lightbox-img--base").getBoundingClientRect();
+      return { stage: { width: stage.width, height: stage.height }, image: { width: img.width, height: img.height } };
+    });
+    expect(data.image.width).toBeLessThanOrEqual(data.stage.width + 2);
+    expect(data.image.height).toBeLessThanOrEqual(data.stage.height + 2);
+    expect(data.image.width > data.stage.width * 0.6 || data.image.height > data.stage.height * 0.6).toBe(true);
+  });
+
   test("search combobox points at the active option", async ({ page }) => {
     await mockSearch(page);
     await page.goto("/");

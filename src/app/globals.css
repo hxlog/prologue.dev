@@ -1876,6 +1876,11 @@ html.dark .shiki span {
   display: block;
   width: auto;
   height: auto;
+  /* Preflight caps replaced elements at 100% of the stage, which would make a
+     phone-sized lightbox scale the bitmap twice (cap to the cell, then the
+     fit transform). The fit transform is the only size authority here. */
+  max-width: none;
+  max-height: none;
   border-radius: var(--radius-card);
   box-shadow:
     0 0 0 1px rgb(238 240 247 / 0.12),

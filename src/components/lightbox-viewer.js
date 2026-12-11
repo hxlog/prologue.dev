@@ -93,6 +93,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
   // figure applies zoom * fitScale, so a large bitmap is never capped once and
   // then scaled again; small images are allowed to grow to the stage.
   const [fitScale, setFitScale] = useState(1);
+  const [mediaVersion, setMediaVersion] = useState(0);
   const fitRef = useRef(1);
 
   const rootRef = useRef(null);
@@ -157,6 +158,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
         // the two requests race, and a late base load used to hide the hires
         // copy again (the overlay stayed at opacity 0).
         setLoadedSrc((current) => (current === hiresSrc ? current : src));
+        setMediaVersion((version) => version + 1);
       }
     };
     for (const node of nodes) {
@@ -164,6 +166,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
       if (node.complete && node.naturalWidth > 0) {
         const src = node.getAttribute("src");
         setLoadedSrc((current) => (current === hiresSrc ? current : src));
+        setMediaVersion((version) => version + 1);
       }
     }
     return () => {
@@ -203,7 +206,7 @@ export default function LightboxViewer({ slides, startIndex, onClose }) {
       window.removeEventListener("resize", measure);
       window.removeEventListener("orientationchange", measure);
     };
-  }, [slide, index, loadedSrc, opening]);
+  }, [slide, index, loadedSrc, opening, mediaVersion]);
 
   /* The opening zoom. Runs before the first paint so the bitmap never appears
      at its final size first. No thumbnail geometry is involved: the image simply
