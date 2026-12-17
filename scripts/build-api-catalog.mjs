@@ -172,7 +172,6 @@ function webBotAuthDirectory() {
 
 function mcpCardDoc() {
   return {
-    "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
     name: AGENT.mcpServerSlug,
     title: AGENT.mcpServerName,
     version: "1.0.0",
@@ -196,7 +195,7 @@ function mcpCardDoc() {
       {
         type: "streamable-http",
         url: BASE + "/mcp",
-        supportedProtocolVersions: ["2025-06-18"],
+        supportedProtocolVersions: ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"],
       },
     ],
     capabilities: {
@@ -386,7 +385,7 @@ function skillContent(skill) {
     "",
     "- " + BASE + "/about",
     "- " + BASE + "/blog",
-    "- " + BASE + "/tags",
+    "- " + BASE + "/tags/AI",
     "",
     "## Rules",
     "",

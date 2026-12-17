@@ -44,6 +44,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import siteMetadata from "../data/sitemetadata.js";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -275,6 +276,14 @@ function buildHeaders(sharedStylesheets) {
     "  X-Robots-Tag: noindex",
     "  ! Cache-Control",
     "  Cache-Control: public, max-age=0, must-revalidate",
+    "# The public page manifest is JSON, not Markdown; still noindex.",
+    "/__markdown/manifest.json",
+    "  ! Content-Type",
+    "  Content-Type: application/json; charset=utf-8",
+    "  ! X-Robots-Tag",
+    "  X-Robots-Tag: noindex",
+    "  ! Cache-Control",
+    "  Cache-Control: public, max-age=0, must-revalidate",
     "",
     "# RFC 9727 API catalog and its discovery documents.",
     "/.well-known/api-catalog",
@@ -440,6 +449,13 @@ async function main() {
   const headers = buildHeaders(shared.shared);
   const headersChanged = await writeIfChanged(path.join(outDir, "_headers"), headers + "\n");
   const redirectsChanged = await writeIfChanged(path.join(outDir, "_redirects"), REDIRECTS + "\n");
+  const indexNowKey = String(siteMetadata.indexNowKey || "").trim();
+  if (indexNowKey) {
+    if (!/^[A-Za-z0-9-]{8,128}$/.test(indexNowKey)) {
+      throw new Error("siteMetadata.indexNowKey must be 8-128 characters of [A-Za-z0-9-]");
+    }
+    await writeIfChanged(path.join(outDir, indexNowKey + ".txt"), indexNowKey);
+  }
 
   let created = 0;
   let updated = 0;
@@ -478,6 +494,7 @@ async function main() {
     stylesheetsMissingFromExport: shared.missingFile,
     headersChanged,
     redirectsChanged,
+    indexNowKeyFile: indexNowKey ? indexNowKey + ".txt" : null,
     payloadCopies: copies.length,
     copiesCreated: created,
     copiesUpdated: updated,

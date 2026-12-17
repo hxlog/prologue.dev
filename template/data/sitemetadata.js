@@ -32,6 +32,8 @@ const siteMetadata = {
   language: "en-US",
   keywords: ["blog", "nextjs", "markdown"],
   siteUrl,
+  // Optional IndexNow key (public, 8-128 chars of [A-Za-z0-9-]). Leave empty to disable.
+  indexNowKey: "",
   testUrl: "https://test.example.com",
   // Empty disables browser search until the template owner creates an AI Search instance.
   searchEndpoint: "",

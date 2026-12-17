@@ -5,12 +5,13 @@
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { join, extname } from "node:path";
+import { join, extname, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const OUT = process.env.CF_ASSETS_OUT || join(process.cwd(), "out");
 const failures = [];
 const ok = (cond, message) => { if (!cond) failures.push(message); };
+const { default: siteMetadata } = await import(pathToFileURL(join(process.cwd(), "data", "sitemetadata.js")).href);
 
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -121,39 +122,246 @@ ok(existsSync(join(OUT, "robots.txt")), "out/robots.txt missing");
 }
 
 ok(existsSync(join(OUT, "version.json")), "out/version.json missing");
-ok(existsSync(join(OUT, "__markdown", "index.md")), "out/__markdown/index.md missing");
+if (String(siteMetadata.indexNowKey || "").trim()) {
+  const indexNowKey = String(siteMetadata.indexNowKey).trim();
+  const indexNowFile = join(OUT, indexNowKey + ".txt");
+  ok(existsSync(indexNowFile), "IndexNow key file missing: out/" + indexNowKey + ".txt");
+  if (existsSync(indexNowFile)) {
+    ok(readFileSync(indexNowFile, "utf8") === indexNowKey, "IndexNow key file content must equal siteMetadata.indexNowKey");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// out/__markdown: authoritative agent corpus + manifest
+// ---------------------------------------------------------------------------
+
+const MD_DIR = join(OUT, "__markdown");
+const MAX_MARKDOWN_BYTES = 65_536;
+const MD_FENCE = String.fromCharCode(96).repeat(3);
+const MD_JSON_MARKER = "\n" + MD_FENCE + "json\n";
+const mdHeaders = readFileSync(join(OUT, "_headers"), "utf8");
+
+function toPosix(value) {
+  return value.split(sep()).join("/");
+}
+
+function decodeXml(value) {
+  return String(value)
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}
+
+function readJsonLdFence(text) {
+  const start = text.lastIndexOf(MD_JSON_MARKER);
+  if (start < 0) return { ok: false, reason: "missing final json fence" };
+  const after = text.slice(start + MD_JSON_MARKER.length);
+  const end = after.lastIndexOf("\n" + MD_FENCE);
+  if (end < 0 || after.slice(end).trim() !== MD_FENCE) {
+    return { ok: false, reason: "json fence is not the final block" };
+  }
+  try {
+    const value = JSON.parse(after.slice(0, end));
+    if (value === null || typeof value !== "object") return { ok: false, reason: "json fence is not a JSON-LD object/array" };
+    return { ok: true, value };
+  } catch (error) {
+    return { ok: false, reason: "invalid JSON: " + error.message };
+  }
+}
+
+function adjacentDuplicateTagLinks(text) {
+  const links = [...text.matchAll(/\[([^\]]+)\]\((\/tags\/[^)\s]+)(?:\s+"[^"]*")?\)/g)];
+  for (let index = 1; index < links.length; index += 1) {
+    const previous = links[index - 1];
+    const current = links[index];
+    if (previous[2] !== current[2]) continue;
+    const between = text.slice(previous.index + previous[0].length, current.index);
+    if (/^[\s·、,，|/]*$/.test(between)) return current[2];
+  }
+  return null;
+}
+
+ok(existsSync(join(MD_DIR, "index.md")), "out/__markdown/index.md missing");
 ok(
-  readFileSync(join(OUT, "__markdown", "index.md"), "utf8").startsWith("---\ntitle:"),
+  existsSync(join(MD_DIR, "index.md")) && readFileSync(join(MD_DIR, "index.md"), "utf8").startsWith("---\ntitle:"),
   "out/__markdown/index.md must start with YAML frontmatter"
 );
+ok(existsSync(join(MD_DIR, "manifest.json")), "out/__markdown/manifest.json missing");
+ok(mdHeaders.includes("/__markdown/*"), "out/_headers missing /__markdown/* rule");
+ok(mdHeaders.includes("Content-Signal: search=yes, ai-input=yes, ai-train=no"), "out/_headers missing Content-Signal");
+ok(!existsSync(join(MD_DIR, "404.md")), "error documents must not be published: out/__markdown/404.md exists");
+ok(!existsSync(join(MD_DIR, "_not-found.md")), "error documents must not be published: out/__markdown/_not-found.md exists");
+
+const mdFiles = existsSync(MD_DIR) ? walk(MD_DIR).filter((file) => extname(file) === ".md") : [];
+const mdByRel = new Map(mdFiles.map((file) => [toPosix(relative(MD_DIR, file)), file]));
+
+const sitemapXml = readFileSync(join(OUT, "sitemap.xml"), "utf8");
+const sitemapPages = [];
+for (const match of sitemapXml.matchAll(/<url>([\s\S]*?)<\/url>/g)) {
+  const block = match[1];
+  const locMatch = /<loc>([\s\S]*?)<\/loc>/.exec(block);
+  if (!locMatch) continue;
+  const url = decodeXml(locMatch[1].trim());
+  const parsed = new URL(url);
+  const pathname = parsed.pathname === "/" ? "/" : parsed.pathname.replace(/\/+$/, "");
+  const lastmodMatch = /<lastmod>([\s\S]*?)<\/lastmod>/.exec(block);
+  sitemapPages.push({
+    url,
+    path: pathname,
+    lastModified: lastmodMatch ? decodeXml(lastmodMatch[1].trim()) : undefined,
+  });
+}
+ok(sitemapPages.length > 0, "out/sitemap.xml lists no public pages");
+ok(new Set(sitemapPages.map((page) => page.url)).size === sitemapPages.length, "sitemap contains duplicate URLs");
+
+let mdManifest = null;
+try {
+  mdManifest = JSON.parse(readFileSync(join(MD_DIR, "manifest.json"), "utf8"));
+} catch (error) {
+  failures.push("out/__markdown/manifest.json is not valid JSON: " + error.message);
+}
+const mdPages = Array.isArray(mdManifest && mdManifest.pages) ? mdManifest.pages : [];
+ok(mdManifest && mdManifest.version === 1, "Markdown manifest version must be 1");
+ok(mdManifest && mdManifest.site === String(siteMetadata.siteUrl || "").replace(/\/+$/, ""), "Markdown manifest site must equal siteMetadata.siteUrl without trailing slash");
+ok(Array.isArray(mdManifest && mdManifest.pages), "Markdown manifest pages must be an array");
+ok(mdPages.length === sitemapPages.length, "Markdown manifest pages must cover the sitemap exactly once (" + mdPages.length + "/" + sitemapPages.length + ")");
+ok(mdFiles.length === mdPages.length, "one Markdown document per manifest page expected (" + mdFiles.length + "/" + mdPages.length + ")");
+ok(mdFiles.length === sitemapPages.length, "Markdown documents must match public sitemap pages (" + mdFiles.length + "/" + sitemapPages.length + ")");
+
+const seenMDPaths = new Set();
+const seenMDUrls = new Set();
+const seenMDMarkdown = new Set();
+
+for (const [index, row] of mdPages.entries()) {
+  const expected = sitemapPages[index];
+  if (!row || typeof row !== "object" || Array.isArray(row)) {
+    failures.push("Markdown manifest entry " + index + " is not an object");
+    continue;
+  }
+  const label = typeof row.path === "string" ? row.path : "#" + index;
+  ok(typeof row.path === "string" && row.path.startsWith("/") && (row.path === "/" || !row.path.endsWith("/")), "manifest path must be a normalized pathname: " + label);
+  ok(typeof row.url === "string" && /^https:\/\//.test(row.url), "manifest url must be absolute HTTPS: " + label);
+  ok(typeof row.title === "string" && row.title.length > 0, "manifest title missing: " + label);
+  ok(typeof row.description === "string", "manifest description must be a string: " + label);
+  ok(["post", "page", "tag"].includes(row.kind), "manifest kind invalid: " + label + " (" + row.kind + ")");
+  const expectedKind = typeof row.path === "string" ? (row.path.startsWith("/blog/") ? "post" : row.path.startsWith("/tags/") ? "tag" : "page") : "";
+  ok(row.kind === expectedKind, "manifest kind mismatch for " + label + ": " + row.kind + " != " + expectedKind);
+  if (expected) {
+    ok(row.path === expected.path, "manifest order/path differs from sitemap at index " + index + ": " + label + " != " + expected.path);
+    ok(row.url === expected.url, "manifest url differs from exact canonical sitemap loc for " + label);
+    ok(row.lastModified === expected.lastModified, "manifest lastModified mismatch for " + label + " (expected " + expected.lastModified + ", got " + row.lastModified + ")");
+  }
+  ok(typeof row.path === "string" && !seenMDPaths.has(row.path), "duplicate manifest path: " + label);
+  ok(typeof row.url === "string" && !seenMDUrls.has(row.url), "duplicate manifest url: " + label);
+  ok(typeof row.markdown === "string" && !seenMDMarkdown.has(row.markdown), "duplicate manifest markdown path: " + label);
+  if (typeof row.path === "string") seenMDPaths.add(row.path);
+  if (typeof row.url === "string") seenMDUrls.add(row.url);
+  if (typeof row.markdown === "string") seenMDMarkdown.add(row.markdown);
+
+  const expectedMarkdown = typeof row.path === "string" ? (row.path === "/" ? "index.md" : row.path.replace(/^\/+/, "") + ".md") : "";
+  ok(row.markdown === expectedMarkdown, "manifest markdown path must map from public path: " + label + " -> " + row.markdown);
+  ok(typeof row.markdown === "string" && !row.markdown.includes("..") && !row.markdown.startsWith("/") && row.markdown.endsWith(".md"), "manifest markdown path invalid: " + label);
+  const file = typeof row.markdown === "string" ? join(MD_DIR, ...row.markdown.split("/")) : "";
+  ok(Boolean(file) && existsSync(file), "manifest Markdown file missing: " + row.markdown);
+  if (!file || !existsSync(file)) continue;
+  const buffer = readFileSync(file);
+  const actualHash = createHash("sha256").update(buffer).digest("hex");
+  ok(Number.isInteger(row.bytes) && row.bytes === buffer.length, "manifest bytes mismatch for " + row.markdown + " (expected " + buffer.length + ", got " + row.bytes + ")");
+  ok(buffer.length <= MAX_MARKDOWN_BYTES, "Markdown document exceeds " + MAX_MARKDOWN_BYTES + " UTF-8 bytes: " + row.markdown + " (" + buffer.length + ")");
+  ok(/^[0-9a-f]{64}$/.test(row.sha256 || "") && row.sha256 === actualHash, "manifest sha256 mismatch for " + row.markdown);
+}
+
+for (const rel of mdByRel.keys()) {
+  ok(seenMDMarkdown.has(rel), "unexpected Markdown artifact not covered by manifest: " + rel);
+}
+
+const BANNED_PLACEHOLDERS = ["正在加载评论", "正在渲染图表", "Read More", "相关推荐"];
+for (const [rel, file] of mdByRel) {
+  const buffer = readFileSync(file);
+  const text = buffer.toString("utf8");
+  ok(buffer.length <= MAX_MARKDOWN_BYTES, "Markdown document exceeds " + MAX_MARKDOWN_BYTES + " UTF-8 bytes: " + rel + " (" + buffer.length + ")");
+  ok(text.startsWith("---\ntitle:"), "Markdown must start with YAML frontmatter: " + rel);
+  for (const needle of BANNED_PLACEHOLDERS) {
+    ok(!text.includes(needle), "Markdown contains banned placeholder/noise '" + needle + "': " + rel);
+  }
+  const duplicateTag = adjacentDuplicateTagLinks(text);
+  ok(!duplicateTag, "Markdown has adjacent duplicate tag links (" + duplicateTag + "): " + rel);
+  const jsonLd = readJsonLdFence(text);
+  ok(jsonLd.ok, "Markdown JSON-LD fence invalid for " + rel + ": " + jsonLd.reason);
+}
+if (mdByRel.has("ui.md")) {
+  const uiText = readFileSync(mdByRel.get("ui.md"), "utf8");
+  ok(!uiText.includes("读取中…") && !uiText.includes("加载占位符"), "ui.md still contains pre-hydration loading placeholders");
+}
+ok(!mdByRel.has("404.md"), "out/__markdown/404.md must not exist");
+ok(!mdByRel.has("_not-found.md"), "out/__markdown/_not-found.md must not exist");
+
+// Source fidelity: every published post carries its raw source body verbatim
+// (outer trim only), and the archive/tag pages enumerate every matching post.
 {
-  const countByExtension = (extension) => {
-    const files = [];
-    const walk = (dir) => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        const pathname = join(dir, entry.name);
-        if (entry.isDirectory()) walk(pathname);
-        else if (entry.name.endsWith(extension)) files.push(pathname);
-      }
-    };
-    walk(join(OUT, "__markdown"));
-    return files;
-  };
-  const mdFiles = countByExtension(".md");
-  const htmlFiles = [];
-  const walkHtml = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const pathname = join(dir, entry.name);
-      if (entry.isDirectory()) walkHtml(pathname);
-      else if (entry.name.endsWith(".html")) htmlFiles.push(pathname);
+  const { getPosts, getPages } = await import(pathToFileURL(join(process.cwd(), "src", "lib", "content", "standalone.js")).href);
+  const publishedPosts = getPosts().filter((post) => !post.draft);
+  const sortedPosts = [...publishedPosts].sort((a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime());
+
+  for (const post of publishedPosts) {
+    ok(seenMDPaths.has(post.slug), "published post missing from Markdown manifest: " + post.slug);
+    const rel = "blog/" + post.slug.replace(/^\/blog\//, "") + ".md";
+    const file = mdByRel.get(rel);
+    ok(Boolean(file), "published post Markdown missing: " + rel);
+    if (!file) continue;
+    const raw = post.body.raw.replace(/\r\n?/g, "\n").trim();
+    ok(readFileSync(file, "utf8").includes(raw), "post body is not the raw source Markdown (outer trim only): " + rel);
+  }
+
+  const aboutPage = getPages().find((page) => page.slugAsParams === "about");
+  if (aboutPage && aboutPage.body && aboutPage.body.raw && mdByRel.has("about.md")) {
+    const aboutRaw = aboutPage.body.raw.replace(/\r\n?/g, "\n").trim();
+    ok(readFileSync(mdByRel.get("about.md"), "utf8").includes(aboutRaw), "about.md is not based on the raw page source");
+  }
+
+  const readMd = (rel) => (mdByRel.has(rel) ? readFileSync(mdByRel.get(rel), "utf8") : "");
+  if (mdByRel.has("blog/about-efficiency-addiction.md")) {
+    const formula = readMd("blog/about-efficiency-addiction.md");
+    ok(formula.includes("$$") && formula.includes("\\alpha_K"), "TeX formula was not preserved in about-efficiency-addiction.md");
+  }
+  for (const rel of ["blog/evaluating-ai-data-labeling-accuracy.md", "blog/first_job_first_exit_stop_the_bleeding.md"]) {
+    if (mdByRel.has(rel)) ok(readMd(rel).includes(MD_FENCE + "mermaid"), "Mermaid fence was not preserved in " + rel);
+  }
+  if (mdByRel.has("blog/how-this-blog-is-built.md")) {
+    const built = readMd("blog/how-this-blog-is-built.md");
+    ok(built.includes(MD_FENCE + "html") && built.includes(MD_FENCE + "yaml"), "code fence language was not preserved in how-this-blog-is-built.md");
+    ok(built.includes("![首页](/static/images/Index-Screenshot.jpg)"), "raw Markdown image token was not preserved in how-this-blog-is-built.md");
+  }
+
+  const archive = readMd("blog.md");
+  if (publishedPosts.length > 0) {
+    for (const post of publishedPosts) {
+      const needle = "](" + post.slug + ")";
+      const occurrences = archive.split(needle).length - 1;
+      ok(occurrences === 1, "/blog must link every published post exactly once (" + post.slug + ": " + occurrences + ")");
     }
-  };
-  walkHtml(OUT);
-  ok(mdFiles.length === htmlFiles.length, "one Markdown variant per HTML page expected (" + mdFiles.length + "/" + htmlFiles.length + ")");
-  ok(existsSync(join(OUT, "__markdown", "blog", "first_job_first_exit_stop_the_bleeding.md")), "sample post Markdown variant missing");
-  const headers = readFileSync(join(OUT, "_headers"), "utf8");
-  ok(headers.includes("/__markdown/*"), "out/_headers missing /__markdown/* rule");
-  ok(headers.includes("Content-Signal: search=yes, ai-input=yes, ai-train=no"), "out/_headers missing Content-Signal");
+    ok(archive.includes("共 " + publishedPosts.length + " 篇文章"), "/blog count is not " + publishedPosts.length);
+  }
+
+  const tagPages = mdPages.filter((page) => page && page.kind === "tag");
+  const expectedTagSlugs = [...new Set(publishedPosts.flatMap((post) => post.tags || []))];
+  for (const tag of expectedTagSlugs) {
+    ok(tagPages.some((page) => page.path === "/tags/" + tag), "tag page missing from manifest: /tags/" + tag);
+  }
+  for (const page of tagPages) {
+    if (typeof page.path !== "string" || !page.path.startsWith("/tags/")) continue;
+    const tag = decodeURIComponent(page.path.slice("/tags/".length));
+    const rel = page.markdown;
+    const text = mdByRel.has(rel) ? readFileSync(mdByRel.get(rel), "utf8") : "";
+    const expectedSlugs = sortedPosts.filter((post) => (post.tags || []).includes(tag)).map((post) => post.slug);
+    const actualSlugs = [...text.matchAll(/\]\((\/blog\/[^)\s]+)\)/g)].map((match) => match[1]);
+    ok(actualSlugs.length === expectedSlugs.length, "tag page must list every matching post exactly once: /tags/" + tag + " (" + actualSlugs.length + "/" + expectedSlugs.length + ")");
+    for (const slug of expectedSlugs) {
+      ok(actualSlugs.filter((value) => value === slug).length === 1, "tag page missing/duplicating post: /tags/" + tag + " -> " + slug);
+    }
+  }
 }
 ok(existsSync(join(OUT, "sw.js")), "out/sw.js missing");
 ok(existsSync(join(OUT, "sw-manifest.json")), "out/sw-manifest.json missing");
@@ -246,6 +454,14 @@ const rules = parseHeaderRules(headersText);
 
 ok(rules.length > 0, "out/_headers defines no rules");
 ok(rules.length < 100, "out/_headers has " + rules.length + " rules (Workers limit: 100)");
+if (existsSync(join(OUT, "__markdown", "manifest.json"))) {
+  const manifestRule = ruleOf(rules, "/__markdown/manifest.json");
+  ok(Boolean(manifestRule), "out/_headers missing /__markdown/manifest.json rule");
+  ok(
+    headersOf(manifestRule, "content-type").some((value) => value.toLowerCase().startsWith("application/json")),
+    "out/_headers /__markdown/manifest.json must use Content-Type application/json",
+  );
+}
 for (const line of headersText.split(/\r?\n/)) {
   ok(line.length < 2000, "_headers line exceeds the 2,000-character limit: " + line.slice(0, 80));
 }

@@ -255,6 +255,10 @@ async function applyStarterTemplate(worktreeRoot) {
     path.join(ROOT, "scripts", "build-service-worker.mjs"),
     path.join(worktreeRoot, "scripts", "build-service-worker.mjs")
   );
+  copyFile(
+    path.join(ROOT, "scripts", "indexnow.mjs"),
+    path.join(worktreeRoot, "scripts", "indexnow.mjs")
+  );
   rmSync(path.join(worktreeRoot, ".github", "workflows", "publish-starter.yml"), { force: true });
   rmSync(path.join(worktreeRoot, ".github", "workflows", "publish-template.yml"), { force: true });
 

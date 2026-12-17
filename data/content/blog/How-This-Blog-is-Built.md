@@ -21,11 +21,11 @@ description: 记录作者搭建博客的过程和心得，建议博客应以内�
 
 ![自动生成Opengraph(OG)作为SEO图片](/static/images/og-example.png)
 
-访问[`/og?title=这个博客是如何搭建的`](/og?title=这个博客是如何搭建的)也能看到这张卡片，通过文字生成图片，这里是用了`@Vercel/og`的[OG生成 Edge Function](https://vercel.com/docs/functions/edge-functions/og-image-generation)，当文章没有设置图片时，就会自动生成OG。
+访问[`/og/post-how-this-blog-is-built.png?v=6`](/og/post-how-this-blog-is-built.png?v=6)也能看到这张卡片。现在卡片在构建时用 `next/og` 预渲染成静态 PNG（每篇文章、标签和固定页面各一张），不再依赖请求时动态生成；当文章没有设置图片时，就会自动使用这张预渲染的 OG 卡片。
 
 SEO信息如下：
 ```html
-<meta property="og:image" content="https://prologue.dev/og?title=这个博客是如何搭建的"/>
+<meta property="og:image" content="https://prologue.dev/og/post-how-this-blog-is-built.png?v=6"/>
 ```
 
 ## 目录结构
@@ -57,7 +57,7 @@ SEO信息如下：
 
 可以直接`git clone`[我的博客](https://github.com/hxlog/prologue.dev)进行修改，也可以在[Vercel上一键Fork并部署](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fhxlog%2Fprologue.dev)。
 
-理论上Next.js能部署在支持Node.js的平台上，但不是所有平台支持`next start`和`/og`的社交平台卡片生成，所以应该禁用图片优化，静态导出。
+本博客目前采用静态导出（`output: "export"`）：OG 卡片在构建时预渲染为 `/og/*.png` 静态文件，不再有请求时动态生成卡片的 `/og` 路由，因此只需要能托管静态文件的平台即可部署。
 
 ## 内容结构
 

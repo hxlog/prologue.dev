@@ -83,7 +83,7 @@ description: 尽管语言腐败不是新鲜事，但它仍然主导了社会生�
 
 ---
 
-# 样式
+## 样式
 
 Based on [Tailwind Nextjs Starter Blog](https://github.com/timlrx/tailwind-nextjs-starter-blog)
 
@@ -95,6 +95,7 @@ export async function getStaticProps() {
 }
 ```
 
+```markdown
 # H1
 
 ## H2
@@ -106,6 +107,7 @@ export async function getStaticProps() {
 ##### H5
 
 ###### H6
+```
 
 **bold**
 

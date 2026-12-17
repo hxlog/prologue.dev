@@ -4,7 +4,15 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ## What this repo is
 
-A content-first personal blog (Chinese, `prologue.dev`) built on **Next.js 16 App Router + Turbopack, React 19, Tailwind CSS v4**, on an **in-repo filesystem content layer** (no Contentlayer). It doubles as the **source of truth for a public starter template** — see the "Template publishing" section, which is the least obvious part of this codebase.
+A content-first personal blog (Chinese, `prologue.dev`) built on **Next.js 16 App Router + Turbopack, React 19, Tailwind CSS v4**, on an **in-repo filesystem content layer** (no Contentlayer), deployed as a Cloudflare static export behind a thin Worker (`worker/index.js`). It doubles as the **source of truth for a public starter template** — see the "Template publishing" section, which is the least obvious part of this codebase.
+
+## Worker, MCP, Markdown and discovery (current)
+
+- **Dual-era MCP at `/mcp`:** zero-dependency stateless Streamable HTTP. Modern `2026-07-28` per-request `_meta` protocol (validated `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name`; `server/discover`, `tools/list`, `tools/call`, `resources/list`, `resources/read`; `resultType: complete`, `ttlMs`/`cacheScope`, `serverInfo`; `-32020`/`-32022`/`-32602`, modern unknown method 404 `-32601`) plus legacy `2025-11-25`/`2025-06-18`/`2025-03-26` initialize lane. **Non-POST methods (GET/HEAD/DELETE) must return 405 + `Allow: POST, OPTIONS`** — never a 200 JSON GET (that makes legacy clients reconnect-loop; WebMCP bridge is modern-first POST-only). No sessions/prompts/OAuth; Origin allowlisted for browser requests.
+- **Tools/resources return real content:** `site_discovery`, `list_content({cursor?,limit?})` (paginated metadata from `out/__markdown/manifest.json`), `get_markdown({path})` (full Markdown from `env.ASSETS`; invalid args/unknown paths are tool results with `isError:true`; unknown tool is JSON-RPC -32602). Resources use `prologue://pages/...` for all 86 public pages. Tool annotations readOnly/destructive/idempotent/openWorld are present. Cloudflare WebMCP bridge (`/.webmcp/bridge.js`, edge-injected) registers these tools.
+- **Source-faithful Markdown:** `scripts/build-markdown.mjs` writes 86 public docs (65 raw-source posts, complete `/blog` + tag listings, `/about`+projects, `/microblog` YAML, `/links` YAML, clean `/` and `/ui`) plus `manifest.json` (paths/urls/titles/kinds/bytes/sha256/lastmod). Never emit 404 docs; every exposed doc must be ≤65,536 UTF-8 bytes or the build fails. `verify-export.mjs` checks manifest/hash/fidelity/IndexNow key/header rule. Negotiated Markdown (`Accept: text/markdown` on exact canonical paths only) strips internal `X-Robots-Tag: noindex`, sets `Content-Length` for GET/HEAD, keeps `Vary: Accept`/`Content-Signal`; direct `/__markdown/*` stays noindex. `/404`/`/_not-found` are hard 404s.
+- **SEO / IndexNow:** `/blog` and all 15 tag pages are server-rendered in full by PostGrid (no load-more); `/favicon.ico` & `/apple-touch-icon.png` 308 to `/static/favicons/*`; `/og` 308 to `/og/default.png`; legacy `/_next/image?url=` 308/410. `siteMetadata.indexNowKey` writes `out/<key>.txt` via build-cf-assets; `scripts/indexnow.mjs` submits same-host canonical https URLs to api.indexnow.org only after deploy (`--all` for a seed). Google/Bing/Baidu webmaster consoles stay manual user tasks.
+- **Cloudflare (2026-12-17):** Bot Fight Mode OFF (`fight_mode=false`) to allow AI search crawlers; `crawler_protection` (AI Labyrinth), Managed Rules, DDoS/WAF remain on. Speed Brain/Speculation Rules, Early Hints, Rocket Loader, Search for Agents, WebMCP, Precursor and Web Analytics remain ON per user preference to use free features; Early Hints 504s are internal, not visitor errors. `/a2a` returns A2A v1 `result.message` with `ROLE_AGENT`; `/search` requires exact JSON content type and wraps non-JSON upstream errors. `/agent/*` pseudo-OAuth metadata is a known separate security backlog.
 
 ## Commands
 
@@ -20,11 +28,15 @@ yarn lint              # eslint (flat config in eslint.config.mjs)
 yarn build:e2e       # testing-API-enabled production build for Playwright
 yarn test:e2e        # instant navigation + SEO + overlay e2e
 
+yarn export            # static export + verify + budget (Cloudflare target)
+yarn test:worker       # Worker integration tests (needs yarn export first)
+yarn indexnow [-- --all]  # submit canonical URLs AFTER a production deploy (not in CI)
+
 yarn publish           # build the template snapshot locally (dry run — no push)
 yarn publish -- --push # force-push template to hxlog/prologue-blog-template
 ```
 
-CI (`.github/workflows/ci.yml`) runs `lint`, `build`, and the production-mode `e2e` job.
+CI (`.github/workflows/ci.yml`) runs `lint`, `build`, `export` and the production-mode `e2e` job. Production Cloudflare deploys are manual: commit → `yarn export` → `yarn deploy:cf`.
 
 ## Package manager
 
@@ -90,7 +102,7 @@ This repo is mirrored to a public template (`hxlog/prologue-blog-template`) **wi
 **Implications when editing:**
 - The `template/` directory is the starter's overrides — not used by this site, but *is* what template users receive. Edit it when you intend to change the template's default content/assets.
 - Anything new added for the template must be placed under `template/` (or whitelisted in `applyStarterTemplate`), or it won't ship. `ensureTemplateInputs()` asserts the required ones exist, so a missing file fails the publish rather than shipping a broken clone.
-- Template-critical files that live in `src/` or `scripts/` are copied explicitly by `applyStarterTemplate`: `scripts/build-projects.mjs`, `scripts/build-post-shapes.mjs`, `scripts/build-search-index.mjs`. **Anything the shipped `dev`/`build` scripts invoke must be in that list**, or a fresh clone fails on its first command.
+- Template-critical files that live in `src/` or `scripts/` are copied explicitly by `applyStarterTemplate` (all `scripts/build-*.mjs`, `check-export-budget.mjs`, `next-export.mjs` and `indexnow.mjs`; the shipped `dev`/`build`/`export` commands invoke them). **Anything the shipped scripts invoke must be in that list**, or a fresh clone fails on its first command. `template/data/sitemetadata.js` keeps `indexNowKey` empty so no owner key ships to clones.
 - `template/data/{microblog.yaml,links.yaml,sitemetadata.js,headerNavLinks.js,tagLabels.js}` and `template/public/static/` are required inputs; five `src/` files import the two `.js` data modules, so a template without them does not build.
 - Locally, `yarn publish` builds and inspects the snapshot under `.tmp/` (gitignored) and stops; `yarn publish -- --push` is what force-pushes. CI passes `--push`.
 
@@ -177,10 +189,10 @@ OG cards are **build-time PNGs**: `scripts/build-og-images.mjs` renders every ca
 ## Routing overview
 
 - `/` — home (`src/app/page.js`): featured grid + Latest/top-tag tabs (client-side `Articles`, load-more in batches of 8) + about/microblog sidebar (the terminal / 随想 block is gone). Site-wide search is the navbar dialog, not a home tab.
-- `/blog` — archive with tag sidebar and load-more (numbered pagination removed; old `/blog/page/*` paths fall through the proxy allowlist and return 404). Search is the navbar dialog.
+- `/blog` — archive with tag sidebar; every published post is server-rendered as an anchor (load-more removed). Old `/blog/page/*` paths are hard 404s. Search is the navbar dialog.
 - `/blog/[...slug]` — a post. Matches via `post.slugAsParams` against `getPosts()`; includes related posts (`lib/related.js`: tag overlap + recency, excludes prev/next) and a CSS scroll-driven reading-progress bar. The right rail pins the outline, not the author card: `AboutMe` is in normal flow and scrolls away, `.toc-panel` is the sticky element (a direct child of the `aside`; nested deeper its sticky range ends at the card's bottom) and caps itself at `100dvh - nav` with internal scroll.
 - `/[...slug]` — markdown pages (e.g. `/about`, plain markdown, no JSX). Matches via `getPages()`. Pages with `portfolio: true` in frontmatter also render the GitHub project block after the body and before the comments. Because that block is a component and not markdown, the page outline appends a synthetic `开源项目` entry pointing at its `portfolio-title` heading (`scroll-offset` keeps the jump clear of the navbar).
-- `/tags/[...slug]` — tag pages, **statically prerendered** via `generateStaticParams` from `lib/tag-counts.js`; same cards and load-more as `/blog`. `getTagCounts()`/`getSortedTags()` are functions, not constants, for the same staleness reason as the loader.
+- `/tags/[...slug]` — tag pages, **statically prerendered** via `generateStaticParams` from `lib/tag-counts.js`; same complete server-rendered card grid as `/blog` (no load-more). `getTagCounts()`/`getSortedTags()` are functions, not constants, for the same staleness reason as the loader.
 - `/microblog`, `/links` — microblog, friend links. `/microblog/rss` is a standalone RSS 2.0 feed for the microblog (full text + images via `content:encoded`, first image as enclosure).
 - `/api/search` — server-only full-text search endpoint behind the navbar dialog. `ƒ` on demand, `private, no-store`.
 - `/og` — Open Graph image, Node runtime, CDN-cached (see "Open Graph card" above).

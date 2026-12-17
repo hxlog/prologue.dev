@@ -1,30 +1,25 @@
-"use client";
-
-import { useState } from "react";
 import Card from "./card";
 
-const PAGE_SIZE = 8;
-
 /**
- * Card grid + "load more" for /blog and /tags/*.
+ * Complete card grid for /blog and /tags/*.
  *
  * Receives SLIM post objects from a server component (never full content
  * documents) so the RSC payload stays small. Search used to live here too; it
  * is now the navbar dialog (server-side, full text), so this grid is display
  * only and no longer downloads a search index.
+ *
+ * Every matching post is rendered into the static HTML. The old client-side
+ * "load more" state started at eight cards, which hid the rest of the archive
+ * from crawlers and no-JS readers; /blog is the complete index, so it must not
+ * depend on hydration or a click to expose its links.
  */
 export default function PostGrid({ posts, className = "" }) {
-  const [visible, setVisible] = useState(PAGE_SIZE);
-  const list = posts.slice(0, visible);
-
-  const loadMore = () => setVisible((prev) => prev + PAGE_SIZE);
-
   return (
     <div className={className}>
       <div className="min-h-[40vh]">
-        {list.length > 0 ? (
+        {posts.length > 0 ? (
           <div className="grid gap-4 md:grid-cols-2">
-            {list.map((post) => (
+            {posts.map((post) => (
               <Card
                 key={post.slug}
                 slug={post.slug}
@@ -41,14 +36,6 @@ export default function PostGrid({ posts, className = "" }) {
           <p className="py-10 text-center text-sm text-muted">暂无文章</p>
         )}
       </div>
-
-      {posts.length > visible && (
-        <div className="mt-8 flex justify-center">
-          <button type="button" onClick={loadMore} className="btn btn-ghost">
-            加载更多
-          </button>
-        </div>
-      )}
     </div>
   );
 }

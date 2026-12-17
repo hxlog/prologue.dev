@@ -34,6 +34,10 @@ const siteMetadata = {
   language: "zh-CN",
   keywords: ["prologue", "序章", "槐序", "槐序的序章"],
   siteUrl,
+  // Public IndexNow key (not a secret). scripts/build-cf-assets.mjs writes
+  // out/<key>.txt for https://<host>/<key>.txt; scripts/indexnow.mjs submits
+  // changed canonical URLs after a production deploy. Keep empty in the template.
+  indexNowKey: "97c72729eaa420c27cf586a0a307202b",
   testUrl: "https://test.prologue.dev",
   // Search UI talks to the same-origin Worker proxy.
   searchEndpoint: "/search",

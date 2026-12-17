@@ -19,7 +19,8 @@
     "test:e2e": "playwright test",
     "publish": "node scripts/publish-template.mjs",
     "budget:export": "node scripts/check-export-budget.mjs",
-    "test:worker": "node scripts/test-worker.mjs"
+    "test:worker": "node scripts/test-worker.mjs",
+    "indexnow": "node scripts/indexnow.mjs"
   },
   "dependencies": {
     "@giscus/react": "^3.1.0",

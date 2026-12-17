@@ -106,9 +106,12 @@ function resolveOgCard(image, path) {
   }
   // Social crawlers (X, Facebook, LinkedIn, Slack) do not decode AVIF, so an
   // AVIF cover previews as "no image". Fall back to the pre-rendered PNG card
-  // for that route instead of passing the cover through.
+  // for that route instead of passing the cover through. Keep the authored
+  // alt (imageDesc / cover caption): defaultOgImage(undefined) would otherwise
+  // label every card "<site name> · <site name>" instead of describing it.
   if (/\.avif(?:[?#]|$)/i.test(String(image?.url || ""))) {
-    return defaultOgImage(undefined, { key: ogKeyForPath(path) });
+    const card = defaultOgImage(undefined, { key: ogKeyForPath(path) });
+    return { ...card, alt: image?.alt || SITE_NAME };
   }
   return image;
 }

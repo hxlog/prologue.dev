@@ -177,36 +177,24 @@ test.describe("tag partial refresh", () => {
     expect(documentRequests).toEqual([]);
   });
 
-  test("load more only appends cards", async ({ page }) => {
+  test("renders the full tag archive up front with no load-more button", async ({ page }) => {
     await page.goto(SOURCE_TAG);
-    await expect(page.locator("main article")).toHaveCount(8);
+
+    // Economics has 28 published posts. Every matching card is server-rendered
+    // in the initial HTML (the grid used to start at 8 and append client-side).
     await expect(page.locator("main h1")).toContainText("经济学");
+    await expect(page.locator("main article")).toHaveCount(28);
+    await expect(page.getByRole("button", { name: "加载更多" })).toHaveCount(0);
+
     await waitForHydration(page);
+    await expect(page.locator("main article")).toHaveCount(28);
+    await expect(page.getByRole("button", { name: "加载更多" })).toHaveCount(0);
 
-    await page.evaluate(() => {
-      document
-        .querySelector("[data-tag-sidebar]")
-        .setAttribute("data-tag-sidebar-marker", "1");
-      document
-        .querySelector("[data-tag-header]")
-        .setAttribute("data-tag-header-marker", "1");
-    });
-
-    const documentRequests = watchDocumentRequests(page);
-
-    await page.getByRole("button", { name: "加载更多" }).click();
-    await expect(page.locator("main article")).toHaveCount(16);
-
-    // The header, the sidebar and the URL are untouched by the local load-more.
-    await expect(
-      page.locator(`[data-tag-sidebar][data-tag-sidebar-marker="1"]`),
-    ).toHaveCount(1);
-    await expect(
-      page.locator(`[data-tag-header][data-tag-header-marker="1"]`),
-    ).toHaveCount(1);
+    // Hydration keeps the persistent header/sidebar and leaves the URL alone.
+    await expect(page.locator("[data-tag-header]")).toHaveCount(1);
+    await expect(page.locator("[data-tag-sidebar]")).toHaveCount(1);
     await expect(page.locator("main h1")).toContainText("经济学");
     expect(new URL(page.url()).pathname).toBe(SOURCE_TAG);
-    expect(documentRequests).toEqual([]);
     await expect(page.locator("[data-nav-skeleton]")).toHaveCount(0);
   });
 });
