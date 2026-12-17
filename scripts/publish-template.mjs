@@ -415,6 +415,17 @@ function patchStarterPackageJson(worktreeRoot) {
   delete packageJson.scripts.publish;
   delete packageJson.scripts["build:e2e"];
   delete packageJson.scripts["test:e2e"];
+  // The maintainer-only checks assert prologue.dev's own page count/content;
+  // the template snapshot has its own sample corpus, so keep its export chain
+  // to the steps that build the export and do not ship dead verifier commands.
+  delete packageJson.scripts["test:worker"];
+  delete packageJson.scripts["budget:export"];
+  if (typeof packageJson.scripts.export === "string") {
+    packageJson.scripts.export = packageJson.scripts.export.replace(
+      " && node scripts/verify-export.mjs && node scripts/check-export-budget.mjs",
+      ""
+    );
+  }
   // Cloudflare commands stay: the template ships wrangler.jsonc and the export
   // scripts, so both yarn build (Vercel) and yarn export + yarn deploy:cf
   // (Cloudflare) work from a fresh clone.
